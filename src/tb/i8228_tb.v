@@ -19,6 +19,8 @@
 // interrupt was taken, and no byte outside the expected write set changed.
 //
 // Run with:  make i8228
+// Waves:     make i8228_wave  (dumps $(WAVES_DIR)/i8228_tb.fst and opens it in
+//            gtkwave; the file name comes from the +dump=<file> plusarg)
 // ============================================================================
 `timescale 1ns/1ps
 module i8228_tb;
@@ -151,6 +153,14 @@ module i8228_tb;
   always @(negedge n_memw)
     if (a[15:8] == a[7:0] && (a[7:0] == 8'h62 || a[7:0] == 8'hA2 || a[7:0] == 8'hE2 || a[7:0] == 8'h82))
       err("MEMW asserted in an OUT cycle");
+
+  // ---- waveform dump (only with +dump=<file>) -------------------------------
+  reg [8*256-1:0] dump_file;
+  initial
+    if ($value$plusargs("dump=%s", dump_file)) begin
+      $dumpfile(dump_file);
+      $dumpvars(0, i8228_tb);
+    end
 
   // ---- end ------------------------------------------------------------------
   initial begin

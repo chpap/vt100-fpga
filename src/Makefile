@@ -101,7 +101,7 @@ BITSTREAM = $(BUILD_DIR)/$(PROJECT).bit
 FILENAME_V =$(BUILD_DIR)/$(PROJECT).v
 
 
-.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100
+.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video nvr i8228 i8228_wave dc012_noterm scan_doubler kb_uart ps2_vt100
 all: $(BITSTREAM)
 
 # 1. Σύνθεση (VHDL -> JSON) μέσω GHDL plugin
@@ -334,6 +334,17 @@ nvr:
 i8228:
 	iverilog -g2012 -o $(BUILD_DIR)/i8228_tb tb/i8228_tb.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv vm80a/i8xxx.v
 	vvp -n $(BUILD_DIR)/i8228_tb
+
+# Same testbench, with every signal dumped to an FST file, then opened in
+# gtkwave with tb/i8228_tb.gtkw (clocks, 8080 pins, 8228 strobes, buses).
+# On macOS set GTKWAVE if gtkwave is not on the PATH, e.g.
+#   make i8228_wave GTKWAVE="open -a gtkwave"
+GTKWAVE ?= gtkwave
+i8228_wave:
+	mkdir -p $(BUILD_DIR) $(WAVES_DIR)
+	iverilog -g2012 -o $(BUILD_DIR)/i8228_tb tb/i8228_tb.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv vm80a/i8xxx.v
+	vvp -n $(BUILD_DIR)/i8228_tb -fst +dump=$(WAVES_DIR)/i8228_tb.fst
+	$(GTKWAVE) $(WAVES_DIR)/i8228_tb.fst tb/i8228_tb.gtkw &
 
 # Keyboard test button (kb_uart.vhd): each BTNU press is reported in the
 # keyboard scan as the next VT100 key address. Self-checking.
