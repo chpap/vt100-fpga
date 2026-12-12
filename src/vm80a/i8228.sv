@@ -22,8 +22,10 @@
 // ends (it only changes during the next write), so registers clocked by
 // either edge of a write strobe see stable data.
 //
-// While HLDA is high the CPU sees the last read-bus value from before HOLD
-// was acknowledged (the old model latched it on HLDA rising).
+// HLDA ends the read strobes, as on the VT100 (BV6), where the 8228's HLDA
+// and BUSEN inputs are both tied to the 8080's HLDA. The CPU always sees the
+// last read-bus value taken while DBIN was high and HLDA low, so it keeps the
+// read data after the strobe ends, and during HOLD.
 //
 // n_stsb_i and n_busen_i are kept for port compatibility; n_busen_i (tied to
 // HLDA) blocks the write strobes.
@@ -93,7 +95,7 @@ module i8228 #(
         end
 
         // read bus as seen by the CPU while HOLD is acknowledged
-        if (~hlda_i)
+        if (dbin_i & ~hlda_i)
             db_held <= db_i;
     end
 
@@ -102,10 +104,10 @@ module i8228 #(
     // that clock the 8080 may float the address for HOLD). At each change
     // only one input of these gates moves, so they do not glitch.
     wire rd_en = dbin_i & dbin_qq;
-    assign n_memr_o = ~(status[7] & rd_en);
-    assign n_ior_o  = ~(status[6] & rd_en);
-    assign n_inta_o = ~(status[0] & rd_en);
+    assign n_memr_o = ~(status[7] & rd_en) | hlda_i;
+    assign n_ior_o  = ~(status[6] & rd_en) | hlda_i;
+    assign n_inta_o = ~(status[0] & rd_en) | hlda_i;
 
-    assign d_o = hlda_i ? db_held : db_i;
+    assign d_o = db_held;
 
 endmodule
