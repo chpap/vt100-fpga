@@ -1,0 +1,115 @@
+# VT100 for the Olimex iCE40HX8K-EVB + iCE40-IO, open-source flow:
+#   GHDL (yosys ghdl plugin) + yosys synth_ice40 -> nextpnr-ice40 -> icepack
+#
+# Standalone: does not include cocotb or the Xilinx Makefile.
+#   make -f Makefile.ice40          bitstream build/ice40/vt100.bin
+#   make -f Makefile.ice40 prog     write it to the board's SPI flash
+#   make -f Makefile.ice40 prog_sram load it into the FPGA only (iceprog -S)
+#   make -f Makefile.ice40 SEED=4    another placement seed if timing fails
+#   make -f Makefile.ice40 clean
+# or ./build_ice40.sh [target] from the repository root.
+#
+# Tools: yosys with the ghdl plugin, ghdl, nextpnr-ice40, icepack (the
+# OSS CAD Suite has all of them, Linux and macOS: see ice40/README.md).
+
+YOSYS    ?= yosys
+NEXTPNR  ?= nextpnr-ice40
+ICEPACK  ?= icepack
+ICETIME  ?= icetime
+# Programmer: iceprog (FTDI cable) or ICEPROG=iceprogduino (Olimexino-32U4,
+# as in the Olimex examples); see ice40/README.md.
+ICEPROG  ?= iceprog
+SEED     ?= 1
+
+BUILD_DIR = build/ice40
+TOP       = top_vt100_ice40
+PCF       = ice40/ice40hx8k-evb.pcf
+JSON      = $(BUILD_DIR)/vt100.json
+ASC       = $(BUILD_DIR)/vt100.asc
+BIN       = $(BUILD_DIR)/vt100.bin
+
+GHDL_FLAGS = -fsynopsys --std=08 -frelaxed
+# --latches: the design has intentional transparent latches that copy the
+# real VT100 (see GHDL_SYNTH_FLAGS in the Makefile)
+GHDL_SYNTH_FLAGS = $(GHDL_FLAGS) --latches
+
+# Same sources as the Xilinx build, except:
+#   ice40/fontrom_sync.vhd  instead of fontrom.vhd (block RAM reads are synchronous)
+#   ice40/bufgmux_ice40.vhd stands in for the Xilinx BUFGMUX primitive
+#   no MMCM/PLL wrappers, no seven segment display, no X11 framebuffer
+DC0112_SOURCES = dc0112_pkg.vhd delay.vhd vtiming.vhd htiming.vhd ff.vhd NtoMdiv.vhd \
+                 hor_counter.vhd ver_counter.vhd dot_counter.vhd comp_sync_gen.vhd \
+                 dc011.vhd dc012.vhd
+VHDL_SOURCES = $(DC0112_SOURCES) TR1602.vhd i8251a.vhd utils_pkg.vhd \
+               xilinx_block_ram_pkg.vhd xilinx_block_ram.vhd sram.vhd vt100_pkg.vhd \
+               kb_uart.vhd er1400.vhd ice40/fontrom_sync.vhd bootrom.vhd 74ls273.vhd \
+               debounce.vhd ps2_keyboard.vhd ps2_to_vt100.vhd \
+               BV2.vhd BV3.vhd BV4.vhd BV5.vhd BV6.vhd AVO.vhd vt100.vhd \
+               scan_doubler.vhd ice40/bufgmux_ice40.vhd ice40/top_vt100_ice40.vhd
+VERILOG_SOURCES = vm80a/i8xxx.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv \
+                  ice40/clocks_ice40.v
+ROMS = ../roms/vt100.rom.hex ../roms/character_rom.hex
+
+# synth_ice40 runs in two halves: the iCE40 flip-flops have no asynchronous
+# load, so the $_ALDFF_ cells are rebuilt from a flip-flop and a latch
+# (ice40/aldff_map.v) before the flip-flops are mapped. The check after it
+# stops the build if an asynchronous-load cell of another kind is left.
+YOSYS_SCRIPT = \
+  ghdl $(GHDL_SYNTH_FLAGS) $(VHDL_SOURCES) -e $(TOP); \
+  read_verilog -sv $(VERILOG_SOURCES); \
+  synth_ice40 -top $(TOP) -latches warn -run :map_ffs; \
+  techmap -map ice40/aldff_map.v t:$$_ALDFF_PP_ t:$$_ALDFFE_PPP_; \
+  select -assert-none t:$$_ALDFF* t:$$_DFFSR*; \
+  synth_ice40 -top $(TOP) -latches warn -run map_ffs:; \
+  write_json $(JSON)
+
+.PHONY: all prog prog_sram timing utilization clean
+all: $(BIN)
+
+$(BUILD_DIR):
+	mkdir -p $@
+
+$(JSON): $(VHDL_SOURCES) $(VERILOG_SOURCES) ice40/aldff_map.v $(ROMS) | $(BUILD_DIR)
+	$(YOSYS) -m ghdl -l $(BUILD_DIR)/yosys.log -q -p '$(YOSYS_SCRIPT)'
+
+# Clock constraints: ice40/clocks.py (the PLL outputs and the dot clocks);
+# --freq is the target for every other clock (DC011's internal clocks).
+#
+# --ignore-loops and --timing-allow-fail: the transparent latches are LUT
+# feedback loops on the iCE40. nextpnr cuts each loop and reports the cut
+# point as a hold "violation" (source and sink are the same LUT), so the
+# hold count is not meaningful and is only printed. Setup is what is checked:
+# the build stops if any clock misses its target ("FAIL at" in the log).
+NEXTPNR_LOG = $(BUILD_DIR)/nextpnr.log
+$(ASC): $(JSON) $(PCF) ice40/clocks.py
+	$(NEXTPNR) --hx8k --package ct256 --json $(JSON) --pcf $(PCF) \
+	  --pre-pack ice40/clocks.py --freq 25 --seed $(SEED) --ignore-loops \
+	  --timing-allow-fail --report $(BUILD_DIR)/report.json \
+	  -l $(NEXTPNR_LOG) --asc $@.tmp
+	@sed -n '/Routing complete/,$$p' $(NEXTPNR_LOG) > $(BUILD_DIR)/timing.log
+	@grep 'Max frequency for clock' $(BUILD_DIR)/timing.log | sed 's/  */ /g'
+	@grep -A6 'Device utilisation' $(NEXTPNR_LOG) | tail -n 7
+	@grep 'Hold/min time violations' $(BUILD_DIR)/timing.log || true
+	@if grep 'FAIL at' $(BUILD_DIR)/timing.log; then \
+	  echo "nextpnr: setup timing failed, try another SEED=<n>"; \
+	  rm -f $@.tmp; exit 1; fi
+	@mv $@.tmp $@
+
+$(BIN): $(ASC)
+	$(ICEPACK) $< $@
+
+timing: $(ASC)
+	$(ICETIME) -d hx8k -P ct256 -p $(PCF) -t $(ASC)
+
+# The FPGA loads the flash at power-up and when CRESET is released.
+prog: $(BIN)
+	$(ICEPROG) $(BIN)
+
+prog_sram: $(BIN)
+	$(ICEPROG) -S $(BIN)
+
+utilization: $(ASC)
+	@grep -A6 'Device utilisation' $(NEXTPNR_LOG) | tail -n 7
+
+clean:
+	rm -rf $(BUILD_DIR)
