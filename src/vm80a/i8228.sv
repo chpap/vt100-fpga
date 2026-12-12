@@ -7,9 +7,12 @@
 // lists (the earlier model ended the read strobes with logic that only worked
 // in simulation; in synthesis MEMR/IOR/INTA stayed low into the next cycle).
 //
-// Status byte: the 8080 puts it on its data bus while SYNC is high. It is
-// sampled on every clock while SYNC is high and the last sample is kept when
-// SYNC falls (the 8228 latches it on STSTB, during the same window).
+// Status byte: latched on STSTB, as on the 8228. STSTB comes from the 8224,
+// whose logic runs on clk24, so it is first registered on clk_i (n_stsb_s).
+// The status is sampled on every clock while n_stsb_s is low, and the last
+// sample is taken when it rises. STSTB rises on the same clk24 edge as phi2,
+// and the 8080 changes its data bus one clk_i after it sees phi2, so the last
+// sample is still the status byte.
 //
 // Strobes (as on the 8228):
 //   MEMR = status MEMR (D7) and DBIN      IOR  = status INP (D6) and DBIN
@@ -27,7 +30,7 @@
 // last read-bus value taken while DBIN was high and HLDA low, so it keeps the
 // read data after the strobe ends, and during HOLD.
 //
-// n_stsb_i and n_busen_i are kept for port compatibility; n_busen_i (tied to
+// sync_i is kept for port compatibility; n_busen_i (tied to
 // HLDA) blocks the write strobes.
 // ============================================================================
 module i8228 #(
@@ -52,7 +55,8 @@ module i8228 #(
 
     reg [7:0] status_cap = 8'h00;
     reg [7:0] status     = 8'h02;   // WO high: no write until a real status
-    reg       sync_q     = 1'b0;
+    reg       n_stsb_s   = 1'b1;   // n_stsb_i registered on clk_i
+    reg       n_stsb_q   = 1'b1;
     reg       dbin_q     = 1'b0;
     reg       dbin_qq    = 1'b0;
     reg       wr_q       = 1'b0;
@@ -70,10 +74,11 @@ module i8228 #(
 
     always @(posedge clk_i) begin
         // status byte
-        sync_q <= sync_i;
-        if (sync_i)
+        n_stsb_s <= n_stsb_i;
+        n_stsb_q <= n_stsb_s;
+        if (~n_stsb_s)
             status_cap <= d_i;
-        if (sync_q & ~sync_i)
+        if (~n_stsb_q & n_stsb_s)
             status <= status_cap;
 
         dbin_q  <= dbin_i;
