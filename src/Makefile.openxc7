@@ -176,13 +176,16 @@ $(CHIPDB_BIN):
 # bitstream settings and create_clock's -name/-waveform/-add mean nothing to
 # it. Carriage returns (a CRLF checkout) are removed too: nextpnr would read
 # the last word of a line as "C12\r". The pins, I/O standards, pull-ups and
-# the clk100 period stay.
+# the clk100 period stay. One sed expression per edit, without { } blocks, so
+# that BSD (macOS) sed takes it as well as GNU sed.
 PNR_XDC = $(BUILD)/$(PROJECT).nextpnr.xdc
 
 $(PNR_XDC): $(XDC) Makefile.openxc7
 	@mkdir -p $(BUILD)
 	sed -E -e '/get_nets|\[current_design\]/d' \
-	    -e '/^[[:space:]]*create_clock/{s/-name[[:space:]]+[^[:space:]]+//;s/-waveform[[:space:]]+\{[^}]*\}//;s/[[:space:]]-add([[:space:]]|$$)/ /}' \
+	    -e '/^[[:space:]]*create_clock/s/-name[[:space:]]+[^[:space:]]+//' \
+	    -e '/^[[:space:]]*create_clock/s/-waveform[[:space:]]+[{][^}]*[}]//' \
+	    -e '/^[[:space:]]*create_clock/s/[[:space:]]-add([[:space:]]|$$)/ /' \
 	    $< | tr -d '\r' > $@
 
 $(FASM): $(JSON) $(CHIPDB_BIN) $(PNR_XDC) Makefile.openxc7
