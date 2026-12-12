@@ -13,9 +13,9 @@ This project aims to recreate the VT100 terminal as close to the real hardware a
 **Vivado:** `./build_vivado.sh` (bitstream in `src/build_vivado/`).
 
 **Open-source tools (openXC7):** `./build_openxc7.sh` builds `src/build/openxc7/vt100.bit` with
-GHDL, yosys and nextpnr-xilinx; `./build_openxc7.sh program` loads it with openFPGALoader.
+GHDL, yosys and nextpnr-himbaechel (openXC7/nextpnr, xilinx uarch); `./build_openxc7.sh program` loads it with openFPGALoader.
 It needs the [openXC7 toolchain](https://github.com/openXC7/toolchain-installer) (yosys,
-nextpnr-xilinx, prjxray and its database; the script sources `/opt/openxc7/export.sh` when it
+nextpnr-himbaechel, prjxray and its database; the script sources `/opt/openxc7/export.sh` when it
 exists) and a GHDL with synthesis, such as a [GHDL release](https://github.com/ghdl/ghdl/releases).
 The yosys GHDL plugin is not needed (`GHDL_PLUGIN=1` uses it instead of `ghdl synth --out=verilog`).
 The first run also builds the nextpnr chip database for the xc7a100t (`src/chipdb/`, a few minutes).
