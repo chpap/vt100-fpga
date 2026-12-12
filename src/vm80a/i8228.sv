@@ -50,10 +50,11 @@ module i8228 #(
 
     reg [7:0] status_cap = 8'h00;
     reg [7:0] status     = 8'h02;   // WO high: no write until a real status
-    reg       sync_q     = 1'b0;
+    reg       n_stsb_s   = 1'b1;   // n_stsb_i comes from the 8224 clock: sync it
+    reg       n_stsb_q   = 1'b1;
     reg       dbin_q     = 1'b0;
     reg       dbin_qq    = 1'b0;
-    reg       wr_q       = 1'b0;
+    reg       dbin_mask   = 1'b1;
     reg [7:0] db_held    = 8'h00;
     reg [7:0] db_q [0:D_DELAY];
     reg [D_DELAY:0] memw_q = {(D_DELAY+1){1'b1}};
@@ -68,15 +69,21 @@ module i8228 #(
 
     always @(posedge clk_i) begin
         // status byte
-        sync_q <= sync_i;
-        if (sync_i)
+        // status byte: sampled while STSTB is low, taken when STSTB ends
+        n_stsb_s <= n_stsb_i;
+        n_stsb_q <= n_stsb_s;
+        if (~n_stsb_s)
             status_cap <= d_i;
-        if (sync_q & ~sync_i)
-            status <= status_cap;
+        if (~n_stsb_q & n_stsb_s) begin
+            status    <= status_cap;
+    	    dbin_mask <= 1'b0;
+    end
 
         dbin_q  <= dbin_i;
         dbin_qq <= dbin_q;
-
+	//faling edge detection
+	if (~dbin_i & dbin_qq)
+    	    dbin_mask <= 1'b1;
         // write data, then write strobes one clock later. Both go through
         // D_DELAY more clk_i registers (as in d1a3b23), so the data still
         // leads the strobe by one clock and stays held after it.
@@ -84,28 +91,23 @@ module i8228 #(
             db_q[0] <= d_i;
         for (k = 1; k <= D_DELAY; k = k + 1)
             db_q[k] <= db_q[k-1];
-        wr_q     <= wr_act;
-        memw_q[0] <= ~(wr_act & wr_q & ~status[1] & ~status[4]);
-        iow_q[0]  <= ~(wr_act & wr_q & ~status[1] &  status[4]);
+        memw_q[0] <= (n_wr_i | n_busen_i) | status[1] | status[4];
+        iow_q[0]  <= (n_wr_i | n_busen_i) | status[1] | ~status[4];
         for (k = 1; k <= D_DELAY; k = k + 1) begin
             memw_q[k] <= memw_q[k-1];
             iow_q[k]  <= iow_q[k-1];
         end
 
         // read bus as seen by the CPU while HOLD is acknowledged
-        if (~hlda_i)
+        //if (~hlda_i)
+        if (dbin_i & ~hlda_i)
             db_held <= db_i;
     end
 
-    // Read strobes. They start two clocks after DBIN rises, one clock after
-    // the status register has settled, and end on the clock DBIN falls (on
-    // that clock the 8080 may float the address for HOLD). At each change
-    // only one input of these gates moves, so they do not glitch.
-    wire rd_en = dbin_i & dbin_qq;
-    assign n_memr_o = ~(status[7] & rd_en);
-    assign n_ior_o  = ~(status[6] & rd_en);
-    assign n_inta_o = ~(status[0] & rd_en);
+    assign n_memr_o = ~(status[7] & status[1]) | hlda_i | dbin_mask;
+    assign n_ior_o  = ~(status[6] & status[1]) | hlda_i | dbin_mask;
+    assign n_inta_o = (~(status[0])) | hlda_i | dbin_mask;
 
-    assign d_o = hlda_i ? db_held : db_i;
+    assign d_o = db_held;
 
 endmodule
