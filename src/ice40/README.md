@@ -32,7 +32,7 @@ From the repository root:
     ./build_ice40.sh prog          # write it to the board's SPI flash
     ./build_ice40.sh SEED=4        # another placement seed
 
-or `make -f Makefile.ice40 ...` in `src/`. A build takes a few minutes.
+or `make -f Makefile.ice40 ...` in `src/`. A build takes about a minute.
 nextpnr prints the clock frequencies at the end; the build stops if a clock
 misses its target (try another `SEED`).
 
@@ -88,12 +88,12 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
 * BV6 takes the system clock frequency as a generic (`SYS_CLK_HZ`) for the
   keyboard debounce timers.
 
-## Results (seeds 1-4)
+## Results (seeds 1-4 and the final build)
 
-* Logic: 5200 of 7680 cells (68 %), block RAM 31 of 32, both PLLs, all 8
+* Logic: 5268 of 7680 cells (68 %), block RAM 31 of 32, both PLLs, all 8
   global buffers.
-* Setup timing met on every clock: clk25 48-51 MHz (target 25), clk96
-  116-132 MHz (target 96.25), clk48 164-187 MHz (target 48.1); DC011's
+* Setup timing met on every clock: clk25 48-54 MHz (target 25), clk96
+  107-132 MHz (target 96.25), clk48 157-187 MHz (target 48.1); DC011's
   internal clocks are checked against 25 MHz.
 * nextpnr reports about 40 hold "violations". The ones it lists start and
   end at the same LUT: they are the transparent latches, which are LUT
