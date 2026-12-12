@@ -1,0 +1,39 @@
+[*] gtkwave save file for make i8228_wave
+[timestart] 0
+[size] 1600 900
+[sst_width] 260
+[signals_width] 220
+[sst_expanded] 1
+@200
+-Clocks
+@28
+i8228_tb.clk
+i8228_tb.dut.clk_f1
+i8228_tb.dut.clk_f2
+@200
+-8080
+@28
+i8228_tb.dut.sync
+i8228_tb.n_stsb
+i8228_tb.dbin
+i8228_tb.dut.n_wr
+i8228_tb.hold
+i8228_tb.hlda
+i8228_tb.intr
+@22
+i8228_tb.a[15:0]
+i8228_tb.dut.dc_o_int[7:0]
+i8228_tb.dut.dc_i_int[7:0]
+@200
+-8228
+@22
+i8228_tb.dut.I8228_INST.status[7:0]
+@28
+i8228_tb.n_memr
+i8228_tb.n_memw
+i8228_tb.n_ior
+i8228_tb.n_iow
+i8228_tb.n_inta
+@22
+i8228_tb.d_i[7:0]
+i8228_tb.d_o[7:0]
