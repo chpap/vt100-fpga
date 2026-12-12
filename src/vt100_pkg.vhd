@@ -107,6 +107,12 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
     );
    end component TR1602;
    component kb_uart is
+   generic(
+      clk_freq                  : integer := 100_000_000;
+      ps2_debounce_counter_size : integer := 9;
+      btn_debounce_cycles       : positive := 1_000_000;
+      btn_min_hold_cycles       : natural := 10_000_000;
+      btn_first_key             : std_ulogic_vector(6 downto 0) := "1111010");
    port( clk_i : in std_ulogic;
       RX_KBD_o: out std_ulogic;
       TX_KBD_i: in std_ulogic;
@@ -248,6 +254,7 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       );
    end component;
    component BV6 is
+   generic( SYS_CLK_HZ : positive := 100_000_000 );
    port( clk_i : in std_logic;
       clk24_i    : in  std_logic;
       n_reset_i : in std_logic;

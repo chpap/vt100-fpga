@@ -198,6 +198,7 @@ begin
 	)
    port map (
       addr_i => char_gen_address,
+      clk => clk_i,
       data_o => char_gen_data_norm
    );
 
@@ -208,6 +209,7 @@ begin
 	)
    port map (
       addr_i => char_gen_address,
+      clk => clk_i,
       data_o => char_gen_data_alt
    );
 ----------- fontrom selection

@@ -309,6 +309,7 @@ package dc0112_pkg is
   );
   port (
        addr_i  : in std_logic_vector (DATAWIDTH - 1 downto 0);
+       clk     : in std_logic := '0';  -- used only by the synchronous (iCE40) ROM
        data_o  : out std_logic_vector (7 downto 0)
 	);
   end component;
@@ -386,6 +387,7 @@ package dc0112_pkg is
     );
   end component;
   component vt100 is
+    generic(SYS_CLK_HZ: positive := 100_000_000);  -- frequency of clk100_i
     port(clk24_88_i: in std_logic;
      clk24_07_i: in std_logic;
      clk16_05_i: in std_logic; -- 80-column dot clock, 2/3 of clk24_07_i
@@ -635,6 +637,12 @@ end entity static_clk_divider;
 library ieee;
 use ieee.std_logic_1164.all;
 entity vt100 is
+	generic(
+	     -- frequency of clk100_i, the system clock (100 MHz on the Nexys A7,
+	     -- 25 MHz on the iCE40HX8K-EVB). kb_uart times the PS/2 lines and the
+	     -- test button with it.
+	     SYS_CLK_HZ: positive := 100_000_000
+	);
 	port(clk100_i: in std_logic;
 	     clk24_88_i: in std_logic;
 	     clk24_07_i: in std_logic;

@@ -27,6 +27,10 @@ entity fontrom is
 	port
 	(
 		addr_i  : in std_logic_vector (DATAWIDTH - 1 downto 0);
+		-- clk is not used here: this ROM reads asynchronously. The iCE40
+		-- build compiles ice40/fontrom_sync.vhd instead, which registers
+		-- the read on clk (iCE40 block RAM has no asynchronous read).
+		clk     : in std_logic := '0';
 	        data_o  : out std_logic_vector (7 downto 0)
 	);
 end fontrom;
