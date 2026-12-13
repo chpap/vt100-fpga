@@ -6,7 +6,8 @@
 #   make -f Makefile.ice40 prog     write it to the board's SPI flash
 #   make -f Makefile.ice40 prog_sram load it into the FPGA only (iceprog -S)
 #   make -f Makefile.ice40 SEED=4    another placement seed if timing fails
-#   make -f Makefile.ice40 VIDEO_CLOCK=96  the earlier 96.25 MHz video PLL
+#   make -f Makefile.ice40 VIDEO_CLOCK=100 video PLL at 100 / 50 MHz
+#   make -f Makefile.ice40 CPU_CLOCK=25    system / i8224 clock at 25 MHz
 #   make -f Makefile.ice40 clean
 # or ./build_ice40.sh [target] from the repository root.
 #
@@ -21,16 +22,28 @@ ICETIME  ?= icetime
 # as in the Olimex examples); see ice40/README.md.
 ICEPROG  ?= iceprog
 SEED     ?= 1
-# Video PLL (ice40/clocks_ice40.v): 100 = 100 / 50 MHz, dot clocks 25.0 and
-# 16.67 MHz, locked to the 25 MHz system clock (default); 96 = 96.25 / 48.125
-# MHz, dot clocks 24.06 / 16.04 MHz, close to the VT100's 24.07 / 16.05.
-VIDEO_CLOCK ?= 100
+# Video PLL (ice40/clocks_ice40.v): 96 = 96.25 / 48.125 MHz, dot clocks
+# 24.06 / 16.04 MHz, close to the VT100's 24.07 / 16.05 (default); 100 =
+# 100 / 50 MHz, dot clocks 25.0 / 16.67 MHz.
+VIDEO_CLOCK ?= 96
+# CPU PLL: the system clock (clk_i) and i8224 clock. 24 = 24.0625 MHz (VCO
+# 770 MHz / 32, the video PLL's VCO: 96 / 100 of 25 MHz, half of clk48 with
+# VIDEO_CLOCK=96) (default); 25 = 25 MHz (VCO 800 MHz / 32).
+CPU_CLOCK ?= 24
 ifeq ($(VIDEO_CLOCK),96)
 VERILOG_DEFINES = -DVIDEO_CLOCK_96
 else ifeq ($(VIDEO_CLOCK),100)
 VERILOG_DEFINES =
 else
 $(error VIDEO_CLOCK must be 100 or 96)
+endif
+ifeq ($(CPU_CLOCK),24)
+VERILOG_DEFINES += -DCPU_CLOCK_24
+SYS_CLK_HZ = 24062500
+else ifeq ($(CPU_CLOCK),25)
+SYS_CLK_HZ = 25000000
+else
+$(error CPU_CLOCK must be 24 or 25)
 endif
 
 BUILD_DIR = build/ice40
@@ -67,7 +80,7 @@ ROMS = ../roms/vt100.rom.hex ../roms/character_rom.hex
 # (ice40/aldff_map.v) before the flip-flops are mapped. The check after it
 # stops the build if an asynchronous-load cell of another kind is left.
 YOSYS_SCRIPT = \
-  ghdl $(GHDL_SYNTH_FLAGS) $(VHDL_SOURCES) -e $(TOP); \
+  ghdl $(GHDL_SYNTH_FLAGS) -gSYS_CLK_HZ=$(SYS_CLK_HZ) $(VHDL_SOURCES) -e $(TOP); \
   read_verilog -sv $(VERILOG_DEFINES) $(VERILOG_SOURCES); \
   synth_ice40 -top $(TOP) -latches warn -run :map_ffs; \
   techmap -map ice40/aldff_map.v t:$$_ALDFF_PP_ t:$$_ALDFFE_PPP_; \
@@ -81,10 +94,10 @@ all: $(BIN)
 $(BUILD_DIR):
 	mkdir -p $@
 
-# Rebuild when VIDEO_CLOCK changes.
+# Rebuild when VIDEO_CLOCK or CPU_CLOCK changes.
 CONFIG = $(BUILD_DIR)/config
 $(CONFIG): FORCE | $(BUILD_DIR)
-	@echo "VIDEO_CLOCK=$(VIDEO_CLOCK)" > $@.tmp
+	@echo "VIDEO_CLOCK=$(VIDEO_CLOCK) CPU_CLOCK=$(CPU_CLOCK)" > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 
 $(JSON): $(VHDL_SOURCES) $(VERILOG_SOURCES) ice40/aldff_map.v $(ROMS) $(CONFIG) | $(BUILD_DIR)
@@ -100,7 +113,7 @@ $(JSON): $(VHDL_SOURCES) $(VERILOG_SOURCES) ice40/aldff_map.v $(ROMS) $(CONFIG) 
 # the build stops if any clock misses its target ("FAIL at" in the log).
 NEXTPNR_LOG = $(BUILD_DIR)/nextpnr.log
 $(ASC): $(JSON) $(PCF) ice40/clocks.py
-	VIDEO_CLOCK=$(VIDEO_CLOCK) $(NEXTPNR) --hx8k --package ct256 --json $(JSON) --pcf $(PCF) \
+	VIDEO_CLOCK=$(VIDEO_CLOCK) CPU_CLOCK=$(CPU_CLOCK) $(NEXTPNR) --hx8k --package ct256 --json $(JSON) --pcf $(PCF) \
 	  --pre-pack ice40/clocks.py --freq 25 --seed $(SEED) --ignore-loops \
 	  --timing-allow-fail --report $(BUILD_DIR)/report.json \
 	  -l $(NEXTPNR_LOG) --asc $@.tmp

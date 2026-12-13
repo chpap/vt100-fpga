@@ -8,7 +8,7 @@
 // Video PLL (nextpnr puts it in the bottom PLL, X16/Y0). Two settings,
 // chosen with VIDEO_CLOCK in Makefile.ice40:
 //
-//   default (VIDEO_CLOCK=100), VCO 800 MHz: clk96 = 100 MHz, clk48 = 50 MHz,
+//   VIDEO_CLOCK=100, VCO 800 MHz: clk96 = 100 MHz, clk48 = 50 MHz,
 //     dot clocks 25.0 / 16.67 MHz. The video runs 3.85 % fast (line rate
 //     16.4 kHz native, 32.7 kHz from the scan doubler, 62.4 Hz field), but
 //     every video clock is then a whole multiple or fraction of the 25 MHz
@@ -17,7 +17,7 @@
 //     system clock (addr_cnt_on / hold_req synchronizers, line buffer, font
 //     ROM, address counter), so their timing against it is the same on every
 //     character of every line and every frame.
-//   VIDEO_CLOCK_96 (VIDEO_CLOCK=96), VCO 770 MHz: clk96 = 96.25 MHz,
+//   VIDEO_CLOCK_96 (VIDEO_CLOCK=96, default), VCO 770 MHz: clk96 = 96.25 MHz,
 //     clk48 = 48.125 MHz, dot clocks 24.06 / 16.04 MHz (VT100: 24.07 /
 //     16.05). clk48 / clk25 = 77 / 40, so the system clock edges slide
 //     across the character clock from character to character, line to line
@@ -30,12 +30,16 @@
 //   edge, so their rising edges line up as they did from the Nexys MMCM:
 //   clk24_o   clk48 / 2: 132-column dot clock
 //   clk16_o   clk48 / 3: 80-column dot clock, 2/3 of clk24
-// CPU PLL, VCO 800 MHz (top PLL, X16/Y33):
-//   clk50_o   50 MHz      (not used)
-//   clk25_o   25 MHz      the i8224 clock (VT100: 24.8832 MHz crystal). The
-//                        CPU runs at 25 / 9 = 2.778 MHz, 0.47 % fast, so the
-//                        baud rates (divided from the CPU clock in BV3) are
-//                        0.47 % fast too.
+// CPU PLL (top PLL, X16/Y33), chosen with CPU_CLOCK in Makefile.ice40:
+//   clk25_o   the system clock and i8224 clock (VT100: 24.8832 MHz crystal)
+//   clk50_o   2 x clk25_o (not used)
+//   CPU_CLOCK_24 (CPU_CLOCK=24, default), VCO 770 MHz, the same as the
+//     video PLL with VIDEO_CLOCK=96: clk25_o = 24.0625 MHz = 96 / 100 of
+//     25 MHz, exactly clk48 / 2 (phase fixed against the video clocks). The
+//     CPU runs at 2.674 MHz, 3.3 % slow, and so do the baud rates (divided
+//     from the CPU clock in BV3): near the limit of what a UART accepts.
+//   CPU_CLOCK=25, VCO 800 MHz: clk25_o = 25 MHz, CPU 2.778 MHz and baud
+//     rates 0.47 % fast.
 //
 // The bottom PLL takes over the IO tiles of pins M9, R9, K9 and P9, which
 // are SRAM data lines SD4-SD7: with both PLLs in use the external SRAM
@@ -81,10 +85,17 @@ module clocks_ice40 (
 
     SB_PLL40_2F_CORE #(
         .FEEDBACK_PATH("SIMPLE"),
+`ifdef CPU_CLOCK_24
+        .DIVR(4'd9),            // PFD 10 MHz
+        .DIVF(7'd76),           // VCO 770 MHz
+        .DIVQ(3'd4),            // 48.125 MHz
+        .FILTER_RANGE(3'd1),
+`else
         .DIVR(4'd0),            // PFD 100 MHz
         .DIVF(7'd7),            // VCO 800 MHz
         .DIVQ(3'd4),            // 50 MHz
         .FILTER_RANGE(3'd5),
+`endif
         .PLLOUT_SELECT_PORTA("GENCLK"),
         .PLLOUT_SELECT_PORTB("GENCLK_HALF")
     ) cpu_pll (
@@ -113,7 +124,7 @@ module clocks_ice40 (
     assign clk24_o = div2;
     assign clk16_o = div3_q;
 
-    // locked_o: the CPU PLL is locked and then 2^18 clk25 periods (10.5 ms)
+    // locked_o: the CPU PLL is locked and then 2^18 clk25 periods (10.5-10.9 ms)
     // have passed, far more than the video PLL needs to lock.
     reg [18:0] por = 19'd0;
     always @(posedge clk25_o or negedge lock_c) begin

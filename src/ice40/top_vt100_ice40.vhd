@@ -47,6 +47,10 @@ use work.dc0112_pkg.all;
 use work.vt100_pkg.all;
 
 entity top_vt100_ice40 is
+  generic (
+    -- clk25's frequency (Makefile.ice40 sets it from CPU_CLOCK)
+    SYS_CLK_HZ : positive := 24_062_500
+  );
   port (
     clk100   : in  std_logic;                     -- 100 MHz oscillator
     but1_n   : in  std_logic;                     -- BUT1, low when pressed: reset
@@ -68,7 +72,6 @@ entity top_vt100_ice40 is
 end entity;
 
 architecture rtl of top_vt100_ice40 is
-  constant SYS_CLK_HZ : positive := 25_000_000;
 
   component clocks_ice40 is
     port (
