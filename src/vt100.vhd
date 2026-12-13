@@ -192,6 +192,7 @@ begin
       DO_0_i => DO_0,
       LBA_o => LBA,
       BV4_COMP_SYNC_L_o => BV4_COMP_SYNC_L,
+      BV4_HSYNC_L_o => n_hsync_o,
       BV1_GRAPHIC_1_IN_L_i => BV1_GRAPHIC_1_IN_L,
       BV4_VERT_BLANK_L_o => BV4_VERT_BLANK_L,
       BV1_GRAPHIC_2_IN_L_i => BV1_GRAPHIC_2_IN_L,

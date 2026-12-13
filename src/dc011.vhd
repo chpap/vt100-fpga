@@ -195,6 +195,7 @@ begin
     port map(
        clk132_half_i => clk132_half,
        comp_sync_o => comp_sync,
+       hsync_o => hsync_o,
        mode80_i => mode80,
        hblank_i => hblank,
        vblank_i => not n_vblank_o,

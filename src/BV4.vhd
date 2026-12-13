@@ -77,6 +77,7 @@ entity BV4 is
       DO_0_i    : in std_ulogic_vector(7 downto 0);
       LBA_o     : out std_ulogic_vector(7 downto 0);
       BV4_COMP_SYNC_L_o : out std_ulogic;
+      BV4_HSYNC_L_o : out std_ulogic;   -- horizontal sync alone (VGA)
       BV1_GRAPHIC_1_IN_L_i : in std_ulogic;
       BV4_VERT_BLANK_L_o : out std_ulogic;
       BV1_GRAPHIC_2_IN_L_i : in std_ulogic;
@@ -157,6 +158,7 @@ begin
      vdrive_o => BV4_VERT_DRIVE_H,
      n_vblank_o  => BV4_VERT_BLANK_L_o,
      comp_sync_o => BV4_COMP_SYNC_L_o,
+     hsync_o => BV4_HSYNC_L_o,
      addr_count_o => BV4_ADDR_CNT_H_o
     );
     

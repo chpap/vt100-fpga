@@ -205,7 +205,8 @@ package dc0112_pkg is
        vcdiv_i : in std_ulogic_vector(9 downto 0);
        hcdiv_i : in std_ulogic_vector(8 downto 0);
        dot_div_i : in std_ulogic_vector(3 downto 0);
-       comp_sync_o:out std_ulogic
+       comp_sync_o:out std_ulogic;
+       hsync_o : out std_ulogic
     );
   end component;
   component counter10b_ripple is
@@ -358,6 +359,7 @@ package dc0112_pkg is
      vdrive_o: out  std_ulogic;
      n_vblank_o : out  std_ulogic;
      comp_sync_o: out  std_ulogic;
+     hsync_o: out  std_ulogic;
      addr_count_o: out  std_ulogic
     );
   end component;
@@ -402,6 +404,7 @@ package dc0112_pkg is
      videob_o: out  std_logic_vector(3 downto 0);
      hsync_o: out  std_logic;
      vsync_o: out  std_logic;
+     n_hsync_o: out  std_logic;   -- horizontal sync alone, low active
      dot_clock_o: out  std_logic;
      led_o: out  std_logic_vector(7 downto 0);
      sw_i: in  std_logic_vector(15 downto 0);
@@ -599,6 +602,7 @@ port (
   vdrive_o: out  std_ulogic;
   n_vblank_o : out  std_ulogic;
   comp_sync_o : out  std_ulogic;
+  hsync_o : out  std_ulogic;   -- horizontal sync alone, low active, registered
   addr_count_o: out  std_ulogic
 );
 end entity;
@@ -655,8 +659,9 @@ entity vt100 is
 	     videor_o: out  std_logic_vector(3 downto 0);
 	     videog_o: out  std_logic_vector(3 downto 0);
 	     videob_o: out  std_logic_vector(3 downto 0);
-	     hsync_o: out  std_logic;
-	     vsync_o: out  std_logic;
+	     hsync_o: out  std_logic;   -- horizontal drive, high active
+	     vsync_o: out  std_logic;   -- vertical drive, high active
+	     n_hsync_o: out  std_logic;   -- horizontal sync alone, low active (DC011)
              dot_clock_o: out  std_logic;
 	     led_o: out  std_logic_vector(7 downto 0);
 	     sw_i: in std_logic_vector(15 downto 0);

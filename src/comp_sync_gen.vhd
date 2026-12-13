@@ -30,7 +30,10 @@ entity comp_sync_gen is
        vcdiv_i : in std_ulogic_vector(9 downto 0);
        hcdiv_i : in std_ulogic_vector(8 downto 0);
        dot_div_i : in std_ulogic_vector(3 downto 0);
-       comp_sync_o: out std_ulogic := '0'
+       comp_sync_o: out std_ulogic := '0';
+       -- horizontal sync alone (no equalizing or serration pulses), low
+       -- during the sync, registered: for a monitor with separate syncs
+       hsync_o : out std_ulogic := '1'
 
     );
 end entity comp_sync_gen;
@@ -127,6 +130,13 @@ begin
          combpulse <= '1';
       end if;
       end process;
+      hsync_reg: process (clk_ref)
+      begin
+         if rising_edge(clk_ref) then
+            hsync_o <= chsync;
+         end if;
+      end process;
+
       comp_sync_o <= (chsync and not vmask)or (eqpulse and vmask2) or (combpulse and not vmask2 and vmask);
 
 end architecture rtl;

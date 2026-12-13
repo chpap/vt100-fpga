@@ -188,6 +188,7 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       DO_0_i    : in std_ulogic_vector(7 downto 0);
       LBA_o     : out std_ulogic_vector(7 downto 0);
       BV4_COMP_SYNC_L_o : out std_ulogic;
+      BV4_HSYNC_L_o : out std_ulogic;   -- horizontal sync alone (VGA)
       BV1_GRAPHIC_1_IN_L_i : in std_ulogic;
       BV4_VERT_BLANK_L_o : out std_ulogic;
       BV1_GRAPHIC_2_IN_L_i : in std_ulogic;
