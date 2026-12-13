@@ -101,7 +101,7 @@ BITSTREAM = $(BUILD_DIR)/$(PROJECT).bit
 FILENAME_V =$(BUILD_DIR)/$(PROJECT).v
 
 
-.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100
+.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
 all: $(BITSTREAM)
 
 # 1. Σύνθεση (VHDL -> JSON) μέσω GHDL plugin
@@ -356,6 +356,13 @@ tr1602:
 	$(GHDL_CMD) -a $(GHDL_FLAGS) $(UART_SOURCES) tb/tr1602_loopback.vhd
 	$(GHDL_CMD) -e $(GHDL_FLAGS) tb_TR1602
 	$(GHDL_CMD) -r $(GHDL_FLAGS) tb_TR1602 --wave=$(WAVES_DIR)/tr1602_loopback.ghw --stop-time=200ms
+
+# TR1602 data-sheet behaviours (THR loads at the end of THRL, DRR clears only
+# DR, SFD floats DR). Self-checking.
+tr1602_fixes:
+	$(GHDL_CMD) -a $(GHDL_FLAGS) TR1602.vhd tb/tr1602_fixes_tb.vhd
+	$(GHDL_CMD) -e $(GHDL_FLAGS) tr1602_fixes_tb
+	$(GHDL_CMD) -r $(GHDL_FLAGS) tr1602_fixes_tb --stop-time=50ms
 
 i8251a:
 	$(GHDL_CMD) -a $(GHDL_FLAGS) i8251a.vhd tb/i8251a_tb.vhd
