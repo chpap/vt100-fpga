@@ -36,8 +36,9 @@
 --
 -- Clocks (clocks_ice40.v): clk25 is the system clock (clk_i everywhere,
 -- 100 MHz on the Nexys) and also the i8224 clock, so the CPU and its bus
--- logic are one clock domain. The DC011 dot clocks (24.06 / 16.04 MHz) and
--- the scan doubler clocks (48.1 / 96.3 MHz) come from the video PLL.
+-- logic are one clock domain. The DC011 dot clocks (25.0 / 16.67 MHz, or
+-- 24.06 / 16.04 with VIDEO_CLOCK=96) and the scan doubler clocks (50 / 100
+-- MHz, or 48.1 / 96.3) come from the video PLL.
 -- ============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
