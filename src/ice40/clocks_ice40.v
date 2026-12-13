@@ -5,14 +5,16 @@
 // The HX8K has two PLLs; both are used. locked_o goes high 10.5 ms after
 // the CPU PLL locks.
 //
-// Video PLL, VCO 770 MHz (nextpnr puts it in the bottom PLL, X16/Y0):
-//   clk96_o   96.25 MHz  scan doubler playback clock (4 x clk24)
-//   clk48_o   48.125 MHz scan doubler sample clock (2 x clk24), and the
-//                        source of the DC011 dot clocks below
-//   The DC011 dot clocks are divided from clk48 in fabric, both on its rising
-//   edge, so their rising edges line up as they did from the Nexys MMCM:
-//   clk24_o   24.0625 MHz clk48 / 2: 132-column dot clock (VT100: 24.0734)
-//   clk16_o   16.042 MHz  clk48 / 3: 80-column dot clock, 2/3 of clk24
+// Video PLL, VCO 770 MHz (nextpnr puts it in the bottom PLL, X16/Y0).
+// The video runs at twice the VT100 dot clocks, so the line rate is
+// 31.5 kHz (VGA) and the monitor is driven directly, without a scan doubler:
+//   clk96     96.25 MHz  (internal) source of the 80-column dot clock
+//   dot132_o  48.125 MHz PLL output B (clk96 / 2): 132-column dot clock,
+//                        2 x the VT100's 24.0734 MHz
+//   dot80_o   32.083 MHz clk96 / 3 in fabric: 80-column dot clock, 2/3 of
+//                        dot132_o. Both come from clk96 rising edges, so
+//                        their rising edges line up as they did from the
+//                        Nexys MMCM.
 // CPU PLL, VCO 800 MHz (top PLL, X16/Y33):
 //   clk50_o   50 MHz      (not used)
 //   clk25_o   25 MHz      the i8224 clock (VT100: 24.8832 MHz crystal). The
@@ -26,16 +28,14 @@
 // RAM).
 module clocks_ice40 (
     input  clk100_i,
-    output clk96_o,
-    output clk48_o,
-    output clk24_o,
-    output clk16_o,
+    output dot132_o,
+    output dot80_o,
     output clk50_o,
     output clk25_o,
     output locked_o
 );
     wire lock_c;
-    wire clk48;
+    wire clk96;
 
     SB_PLL40_2F_CORE #(
         .FEEDBACK_PATH("SIMPLE"),
@@ -47,8 +47,8 @@ module clocks_ice40 (
         .PLLOUT_SELECT_PORTB("GENCLK_HALF")
     ) video_pll (
         .REFERENCECLK(clk100_i),
-        .PLLOUTGLOBALA(clk96_o),
-        .PLLOUTGLOBALB(clk48),
+        .PLLOUTGLOBALA(clk96),
+        .PLLOUTGLOBALB(dot132_o),
         .RESETB(1'b1),
         .BYPASS(1'b0),
         .LOCK()         // not used: nextpnr often fails to route the second
@@ -72,22 +72,17 @@ module clocks_ice40 (
         .LOCK(lock_c)
     );
 
-    assign clk48_o = clk48;
-
-    // clk48 / 2 and clk48 / 3, both flip-flop outputs on the same clk48 edge
-    // (nextpnr puts them on global buffers if their fan-out asks for it).
-    // clk16 is high for one clk48 period in three; nothing in the design uses
-    // its falling edge except the clock switch in bufgmux_ice40.vhd.
-    reg div2 = 1'b0;
+    // clk96 / 3, a flip-flop output (nextpnr puts it on a global buffer if
+    // its fan-out asks for it). It is high for one clk96 period in three;
+    // nothing in the design uses its falling edge except the clock switch in
+    // bufgmux_ice40.vhd.
     reg [1:0] div3 = 2'd0;
     reg div3_q = 1'b0;
-    always @(posedge clk48) begin
-        div2   <= ~div2;
+    always @(posedge clk96) begin
         div3   <= (div3 == 2'd2) ? 2'd0 : div3 + 2'd1;
         div3_q <= (div3 == 2'd0);
     end
-    assign clk24_o = div2;
-    assign clk16_o = div3_q;
+    assign dot80_o = div3_q;
 
     // locked_o: the CPU PLL is locked and then 2^18 clk25 periods (10.5 ms)
     // have passed, far more than the video PLL needs to lock.

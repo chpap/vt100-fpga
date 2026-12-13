@@ -53,7 +53,7 @@ flash, which the FPGA loads at power-up.
 | What | Where |
 | --- | --- |
 | iCE40-IO | plugs into GPIO1 |
-| VGA monitor | iCE40-IO VGA connector, 31.5 kHz (scan doubled) |
+| VGA monitor | iCE40-IO VGA connector, 31.5 kHz, 120 Hz (100 Hz in 50 Hz mode), separate syncs, both low active |
 | PS/2 keyboard | iCE40-IO PS/2 connector |
 | Serial TXD (VT100 to host) | GPIO1 pin 7 (passed through on the iCE40-IO) |
 | Serial RXD (host to VT100) | GPIO1 pin 5, pulled up in the FPGA |
@@ -64,7 +64,8 @@ flash, which the FPGA loads at power-up.
 
 The serial port is 3.3 V logic: use a 3.3 V USB serial adapter, not RS-232
 levels. The board has no switches, so the Nexys bring-up switches are all
-off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
+off (8251 receive interrupt and PS/2 keyboard enabled; there is no scan
+doubler, see below).
 
 ## How it differs from the Nexys build
 
@@ -72,9 +73,9 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
   * CPU PLL: 25 MHz. It is the system clock (100 MHz on the Nexys) and the
     i8224 clock (24.8832 MHz on the VT100), so the CPU runs at 2.778 MHz,
     0.47 % fast, and the baud rates are 0.47 % fast too.
-  * Video PLL: 96.25 and 48.125 MHz for the scan doubler. The DC011 dot
-    clocks are clk48 / 2 = 24.06 MHz (132 columns) and clk48 / 3 = 16.04 MHz
-    (80 columns), divided in fabric.
+  * Video PLL: the DC011 dot clocks run at twice the VT100's: 48.125 MHz
+    (132 columns, PLL output) and 96.25 / 3 = 32.08 MHz (80 columns, divided
+    in fabric).
   * The bottom PLL uses the IO tiles of SRAM data pins SD4-SD7, which is why
     the SRAM cannot be used with both PLLs.
 * `bufgmux_ice40.vhd`: the iCE40 has no clock multiplexer, so the 80/132
@@ -83,18 +84,27 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
   character ROM is registered on the system clock (BV5 now passes it in).
 * `aldff_map.v`: the iCE40 flip-flops have no asynchronous load (used in
   DC012 and the TR1602); yosys rebuilds them from a flip-flop and a latch.
-* `scan_doubler.vhd` samples on the rising edge of clk48 (`SAMPLE_RISING`);
-  the Nexys build keeps the falling edge.
+* No scan doubler: with the doubled dot clocks every video timing is half
+  the VT100's, so the line rate is 31.5 kHz and the VGA pins are driven
+  straight from the DC012 video (unregistered, like the VT100 video
+  connector). The frame keeps the VT100's 262 lines (312 at 50 Hz), so the
+  field rate doubles too: 120 Hz (100 Hz), 240 visible lines. HSYNC is the
+  DC011 sync generator's line pulse alone (`n_hsync_o` of the vt100 entity,
+  registered in `comp_sync_gen.vhd`), 2.4 us; VSYNC is the vertical drive
+  (about 16 lines), filtered against comparator glitches. Everything the
+  video clocks drive runs twice as fast as on a VT100: the vertical
+  interrupt (120 Hz, so the cursor blinks twice as fast), LBA4 (keyboard
+  UART) and LBA7 (NVR clock). The CPU and the baud rates are unchanged.
 * BV6 takes the system clock frequency as a generic (`SYS_CLK_HZ`) for the
   keyboard debounce timers.
 
-## Results (seeds 1-4 and the final build)
+## Results
 
-* Logic: 5268 of 7680 cells (68 %), block RAM 31 of 32, both PLLs, all 8
-  global buffers.
-* Setup timing met on every clock: clk25 48-54 MHz (target 25), clk96
-  107-132 MHz (target 96.25), clk48 157-187 MHz (target 48.1); DC011's
-  internal clocks are checked against 25 MHz.
+* Logic: 5157 of 7680 cells (67 %), block RAM 27 of 32, both PLLs, all 8
+  global buffers (seed 1, without the scan doubler).
+* Setup timing met on every clock: clk25 52 MHz (target 25), dot132 235 MHz
+  (target 48.1), clk96 396 MHz (target 96.25); DC011's internal clocks are
+  checked against 25 MHz.
 * nextpnr reports about 40 hold "violations". The ones it lists start and
   end at the same LUT: they are the transparent latches, which are LUT
   feedback loops on the iCE40, not real paths.

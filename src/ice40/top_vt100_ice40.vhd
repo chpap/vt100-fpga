@@ -29,15 +29,19 @@
 -- LEDs:     LED1 = keyboard ON LINE LED, LED2 = keyboard LOCAL LED.
 -- Serial:   TXD on GPIO1 pin 7, RXD on GPIO1 pin 5, 3.3 V logic levels (use
 --           a 3.3 V USB serial adapter, not RS-232 levels).
--- Video:    the scan doubler output (31.5 kHz), as on the Nexys with sw(15)
---           off. The board has no switches, so the Nexys bring-up switches
---           are all off: native 15.7 kHz video, the 8251 RxRDY mask and the
---           PS/2 disconnect are not available.
+-- Video:    straight from the DC011/DC012, no scan doubler: the dot clocks
+--           run at twice the VT100's, so every video timing is halved and
+--           the line rate is 31.5 kHz (VGA). The frame has the VT100's line
+--           count, so the field rate is doubled too: 120 Hz in 60 Hz mode,
+--           100 Hz in 50 Hz mode (262 / 312 lines, 240 visible).
+--           The board has no switches, so the Nexys bring-up switches are
+--           all off (the 8251 RxRDY mask and the PS/2 disconnect are not
+--           available; sw(15), the scan doubler bypass, is not used here).
 --
 -- Clocks (clocks_ice40.v): clk25 is the system clock (clk_i everywhere,
 -- 100 MHz on the Nexys) and also the i8224 clock, so the CPU and its bus
--- logic are one clock domain. The DC011 dot clocks (24.06 / 16.04 MHz) and
--- the scan doubler clocks (48.1 / 96.3 MHz) come from the video PLL.
+-- logic are one clock domain; the CPU runs at the VT100's speed. The DC011
+-- dot clocks (48.1 / 32.1 MHz, 2 x 24.07 / 16.05) come from the video PLL.
 -- ============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -72,35 +76,33 @@ architecture rtl of top_vt100_ice40 is
   component clocks_ice40 is
     port (
       clk100_i : in  std_logic;
-      clk96_o  : out std_logic;
-      clk48_o  : out std_logic;
-      clk24_o  : out std_logic;
-      clk16_o  : out std_logic;
+      dot132_o : out std_logic;
+      dot80_o  : out std_logic;
       clk50_o  : out std_logic;
       clk25_o  : out std_logic;
       locked_o : out std_logic
     );
   end component;
 
-  signal clk96, clk48, clk24, clk16, clk25 : std_logic;
+  signal dot132, dot80, clk25 : std_logic;
   signal locked   : std_logic;
   signal n_reset  : std_logic;
 
   signal nat_r, nat_g, nat_b : std_logic_vector(3 downto 0);
-  signal nat_hsync, nat_vsync : std_logic;
+  signal nat_vdrive, nat_n_hsync : std_logic;
   signal kbd_leds : std_logic_vector(5 downto 0);
 
-  signal sd_video : std_ulogic_vector(1 downto 0);
-  signal sd_level : std_logic_vector(2 downto 0);
-  signal sd_n_hsync, sd_n_vsync : std_ulogic;
+  signal level : std_logic_vector(2 downto 0);
+  -- vertical drive filter (dot132 domain)
+  signal vd_sync  : std_logic_vector(1 downto 0) := "00";
+  signal vd_count : unsigned(3 downto 0) := (others => '0');
+  signal n_vsync  : std_logic := '1';
 begin
   clocks_inst: clocks_ice40
     port map (
       clk100_i => clk100,
-      clk96_o  => clk96,
-      clk48_o  => clk48,
-      clk24_o  => clk24,
-      clk16_o  => clk16,
+      dot132_o => dot132,
+      dot80_o  => dot80,
       clk50_o  => open,
       clk25_o  => clk25,
       locked_o => locked
@@ -113,8 +115,8 @@ begin
     port map (
       clk100_i   => clk25,   -- system clock (clk_i)
       clk24_88_i => clk25,   -- i8224 clock
-      clk24_07_i => clk24,
-      clk16_05_i => clk16,
+      clk24_07_i => dot132,  -- 2 x 24.07 MHz
+      clk16_05_i => dot80,   -- 2 x 16.05 MHz
       n_reset_i  => n_reset,
       txd0_o     => uart_txd,
       rxd0_i     => uart_rxd,
@@ -123,8 +125,9 @@ begin
       videor_o   => nat_r,
       videog_o   => nat_g,
       videob_o   => nat_b,
-      hsync_o    => nat_hsync,
-      vsync_o    => nat_vsync,
+      hsync_o    => open,
+      vsync_o    => nat_vdrive,
+      n_hsync_o  => nat_n_hsync,
       dot_clock_o => open,
       led_o      => open,
       sw_i       => (others => '0'),
@@ -147,42 +150,43 @@ begin
     end if;
   end process;
 
-  -- VGA through the scan doubler, as in top_vt100.vhd. nat_r(3) / nat_r(2)
-  -- are the DC012 VIDEO OUT 2 / 1 levels (J9_COMP, already blanked).
-  -- SAMPLE_RISING: here the dot clocks are made from clk48 in fabric, so
-  -- the video changes a few ns after a clk48 rising edge, close to the
-  -- falling edge the Nexys build samples on. The next rising edge is half a
-  -- clk48 period further from it.
-  scan_doubler_inst: entity work.scan_doubler
-    generic map (SAMPLE_RISING => true)
-    port map (
-      clk_s_i   => clk48,
-      clk_o_i   => clk96,
-      video_i   => std_ulogic_vector(nat_r(3 downto 2)),
-      hdrive_i  => nat_hsync,
-      vdrive_i  => nat_vsync,
-      video_o   => sd_video,
-      n_hsync_o => sd_n_hsync,
-      n_vsync_o => sd_n_vsync
-    );
+  -- VGA straight from the VT100 video. nat_r(3) / nat_r(2) are the DC012
+  -- VIDEO OUT 2 / 1 levels (J9_COMP, already blanked), shown as grey levels
+  -- on the iCE40-IO 3-bit DACs, the 4-bit levels of top_vt100.vhd rounded:
+  -- VIDEO 1 only 6/15 -> 3/7, VIDEO 2 only 9/15 -> 4/7. They go to the pins
+  -- unregistered, as on the VT100's video connector: the dot clocks are
+  -- made in fabric, so there is no clock to register them on that nextpnr
+  -- could time.
+  level <= "000" when nat_r(3 downto 2) = "00" else
+           "011" when nat_r(3 downto 2) = "01" else   -- VIDEO 1 only
+           "100" when nat_r(3 downto 2) = "10" else   -- VIDEO 2 only
+           "111";
+  vga_r <= level;
+  vga_g <= level;
+  vga_b <= level;
 
-  -- Grey levels on the iCE40-IO 3-bit DACs, the 4-bit levels of
-  -- top_vt100.vhd rounded: VIDEO 1 only 6/15 -> 3/7, VIDEO 2 only 9/15 -> 4/7.
-  with sd_video select sd_level <=
-    "000" when "00",
-    "011" when "01",   -- VIDEO 1 only
-    "100" when "10",   -- VIDEO 2 only
-    "111" when others;
+  -- HSYNC: the DC011 horizontal sync (the composite sync generator's line
+  -- pulse without the equalizing and serration pulses), registered there;
+  -- low active, 2.4 us at 31.5 kHz.
+  vga_hs <= nat_n_hsync;
 
-  -- Registered on the playback clock, so the 11 VGA pins change together.
-  vga_out: process (clk96)
+  -- VSYNC: the DC011 vertical drive (about 16 lines), low active. It is a
+  -- comparator on the vertical counter, which can glitch while the counter
+  -- changes, so it only follows a level that has held for 16 dot132 clocks
+  -- (0.33 us), much longer than a glitch and much shorter than a line.
+  vsync_filter: process (dot132)
   begin
-    if rising_edge(clk96) then
-      vga_r  <= sd_level;
-      vga_g  <= sd_level;
-      vga_b  <= sd_level;
-      vga_hs <= sd_n_hsync;
-      vga_vs <= sd_n_vsync;
+    if rising_edge(dot132) then
+      vd_sync <= vd_sync(0) & nat_vdrive;
+      if vd_sync(1) = not n_vsync then          -- same level as the output
+        vd_count <= (others => '0');
+      elsif vd_count = 15 then
+        n_vsync  <= not vd_sync(1);
+        vd_count <= (others => '0');
+      else
+        vd_count <= vd_count + 1;
+      end if;
     end if;
   end process;
+  vga_vs <= n_vsync;
 end architecture;
