@@ -5,14 +5,31 @@
 // The HX8K has two PLLs; both are used. locked_o goes high 10.5 ms after
 // the CPU PLL locks.
 //
-// Video PLL, VCO 770 MHz (nextpnr puts it in the bottom PLL, X16/Y0):
-//   clk96_o   96.25 MHz  scan doubler playback clock (4 x clk24)
-//   clk48_o   48.125 MHz scan doubler sample clock (2 x clk24), and the
-//                        source of the DC011 dot clocks below
+// Video PLL (nextpnr puts it in the bottom PLL, X16/Y0). Two settings,
+// chosen with VIDEO_CLOCK in Makefile.ice40:
+//
+//   default (VIDEO_CLOCK=100), VCO 800 MHz: clk96 = 100 MHz, clk48 = 50 MHz,
+//     dot clocks 25.0 / 16.67 MHz. The video runs 3.85 % fast (line rate
+//     16.4 kHz native, 32.7 kHz from the scan doubler, 62.4 Hz field), but
+//     every video clock is then a whole multiple or fraction of the 25 MHz
+//     system clock: the character clocks are clk25 / 9 (132 columns) and
+//     clk25 / 15 (80 columns). DC011 and BV5 sample video signals on the
+//     system clock (addr_cnt_on / hold_req synchronizers, line buffer, font
+//     ROM, address counter), so their timing against it is the same on every
+//     character of every line and every frame.
+//   VIDEO_CLOCK_96 (VIDEO_CLOCK=96), VCO 770 MHz: clk96 = 96.25 MHz,
+//     clk48 = 48.125 MHz, dot clocks 24.06 / 16.04 MHz (VT100: 24.07 /
+//     16.05). clk48 / clk25 = 77 / 40, so the system clock edges slide
+//     across the character clock from character to character, line to line
+//     and frame to frame.
+//
+//   clk96_o   scan doubler playback clock (4 x clk24)
+//   clk48_o   scan doubler sample clock (2 x clk24), and the source of the
+//             DC011 dot clocks below
 //   The DC011 dot clocks are divided from clk48 in fabric, both on its rising
 //   edge, so their rising edges line up as they did from the Nexys MMCM:
-//   clk24_o   24.0625 MHz clk48 / 2: 132-column dot clock (VT100: 24.0734)
-//   clk16_o   16.042 MHz  clk48 / 3: 80-column dot clock, 2/3 of clk24
+//   clk24_o   clk48 / 2: 132-column dot clock
+//   clk16_o   clk48 / 3: 80-column dot clock, 2/3 of clk24
 // CPU PLL, VCO 800 MHz (top PLL, X16/Y33):
 //   clk50_o   50 MHz      (not used)
 //   clk25_o   25 MHz      the i8224 clock (VT100: 24.8832 MHz crystal). The
@@ -39,10 +56,17 @@ module clocks_ice40 (
 
     SB_PLL40_2F_CORE #(
         .FEEDBACK_PATH("SIMPLE"),
+`ifdef VIDEO_CLOCK_96
         .DIVR(4'd9),            // PFD 10 MHz
         .DIVF(7'd76),           // VCO 770 MHz
         .DIVQ(3'd3),            // 96.25 MHz
         .FILTER_RANGE(3'd1),
+`else
+        .DIVR(4'd0),            // PFD 100 MHz
+        .DIVF(7'd7),            // VCO 800 MHz
+        .DIVQ(3'd3),            // 100 MHz
+        .FILTER_RANGE(3'd5),
+`endif
         .PLLOUT_SELECT_PORTA("GENCLK"),
         .PLLOUT_SELECT_PORTB("GENCLK_HALF")
     ) video_pll (
