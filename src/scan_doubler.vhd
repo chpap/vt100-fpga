@@ -34,8 +34,10 @@
 --             so each output line takes half a native line.
 -- The native signals are sampled on the falling edge of clk_s_i: every dot
 -- clock edge lines up with a rising edge of clk_s_i, so the falling edge is
--- half a sample (10 ns) away from any change. (SAMPLE_RISING selects the
--- rising edge instead, for the iCE40 build.)
+-- half a sample (10 ns) away from any change. SAMPLE_PHASE moves the sample
+-- point in quarter steps of a clk_s_i period, for a build where the video
+-- changes later after the clk_s_i edge (iCE40: the dot clocks are divided
+-- from clk_s_i in fabric, and the video changes 8-22 ns after its edge).
 --
 -- Line buffer: two banks of 2**ADDR_BITS samples (ping-pong). The write side
 -- fills one bank while the read side plays the other one twice.
@@ -65,12 +67,16 @@ entity scan_doubler is
     HS_START  : natural  := 60;   -- output hsync start, in samples from hdrive rise
     HS_LEN    : natural  := 370;  -- output hsync width, in output clocks (3.8 us)
     VS_LINES  : natural  := 2;    -- output vsync width, in output lines
-    -- false: sample the native signals on the falling edge of clk_s_i (the
-    -- Nexys build, where the dot clocks come out of the MMCM aligned with
-    -- clk_s_i). true: sample on the rising edge (the iCE40 build, where the
-    -- dot clocks are divided from clk_s_i in fabric and the video changes
-    -- some ns after a clk_s_i rising edge).
-    SAMPLE_RISING : boolean := false
+    -- When the native signals are sampled, in quarters of a clk_s_i period
+    -- after its rising edge:
+    --   0  clk_s_i rising edge
+    --   1  clk_o_i falling edge while clk_s_i is high (1/4 period)
+    --   2  clk_s_i falling edge (default; the Nexys build, where the dot
+    --      clocks come out of the MMCM aligned with clk_s_i)
+    --   3  clk_o_i falling edge while clk_s_i is low (3/4 period)
+    -- 1 and 3 need clk_o_i = 2 x clk_s_i with rising edges aligned (same
+    -- PLL). Every phase adds the same delay to video, hdrive and vdrive.
+    SAMPLE_PHASE : natural range 0 to 3 := 2
   );
   port (
     clk_s_i   : in  std_ulogic;   -- sample clock, 2 x clk24
@@ -92,6 +98,9 @@ architecture rtl of scan_doubler is
   signal mem : mem_t := (others => (others => '0'));
 
   -- write side (clk_s_i)
+  -- first sampling registers (clock and edge set by SAMPLE_PHASE)
+  signal smp_vid          : std_ulogic_vector(WIDTH - 1 downto 0) := (others => '0');
+  signal smp_hd, smp_vd   : std_ulogic := '0';
   signal vid_f            : std_ulogic_vector(WIDTH - 1 downto 0) := (others => '0');
   signal hd_f, vd_f       : std_ulogic := '0';
   signal hd_d, vd_d       : std_ulogic := '0';
@@ -122,26 +131,68 @@ begin
   ---------------------------------------------------------------------------
   -- Write side
   ---------------------------------------------------------------------------
-  sample_fall: if not SAMPLE_RISING generate
-    sample: process (clk_s_i)
-    begin
-      if falling_edge(clk_s_i) then
-        vid_f <= video_i;
-        hd_f  <= hdrive_i;
-        vd_f  <= vdrive_i;
-      end if;
-    end process;
-  end generate;
-
-  sample_rise: if SAMPLE_RISING generate
+  -- Phases 0 and 2 sample on clk_s_i itself. Phases 1 and 3 sample on the
+  -- clk_o_i falling edges, which come at 1/4 and 3/4 of a clk_s_i period;
+  -- which of the two is kept depends on the clk_s_i edge that takes it over:
+  -- the falling edge (1/2) takes the 1/4 sample, the next rising edge takes
+  -- the 3/4 sample. Each hand-over is 1/4 period after the sample.
+  phase_0: if SAMPLE_PHASE = 0 generate
     sample: process (clk_s_i)
     begin
       if rising_edge(clk_s_i) then
-        vid_f <= video_i;
-        hd_f  <= hdrive_i;
-        vd_f  <= vdrive_i;
+        smp_vid <= video_i;
+        smp_hd  <= hdrive_i;
+        smp_vd  <= vdrive_i;
       end if;
     end process;
+    vid_f <= smp_vid;
+    hd_f  <= smp_hd;
+    vd_f  <= smp_vd;
+  end generate;
+
+  phase_2: if SAMPLE_PHASE = 2 generate
+    sample: process (clk_s_i)
+    begin
+      if falling_edge(clk_s_i) then
+        smp_vid <= video_i;
+        smp_hd  <= hdrive_i;
+        smp_vd  <= vdrive_i;
+      end if;
+    end process;
+    vid_f <= smp_vid;
+    hd_f  <= smp_hd;
+    vd_f  <= smp_vd;
+  end generate;
+
+  phase_1_3: if SAMPLE_PHASE = 1 or SAMPLE_PHASE = 3 generate
+    sample: process (clk_o_i)
+    begin
+      if falling_edge(clk_o_i) then
+        smp_vid <= video_i;
+        smp_hd  <= hdrive_i;
+        smp_vd  <= vdrive_i;
+      end if;
+    end process;
+    take_1: if SAMPLE_PHASE = 1 generate
+      take: process (clk_s_i)
+      begin
+        if falling_edge(clk_s_i) then
+          vid_f <= smp_vid;
+          hd_f  <= smp_hd;
+          vd_f  <= smp_vd;
+        end if;
+      end process;
+    end generate;
+    take_3: if SAMPLE_PHASE = 3 generate
+      take: process (clk_s_i)
+      begin
+        if rising_edge(clk_s_i) then
+          vid_f <= smp_vid;
+          hd_f  <= smp_hd;
+          vd_f  <= smp_vd;
+        end if;
+      end process;
+    end generate;
   end generate;
 
   write_side: process (clk_s_i)

@@ -83,8 +83,16 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
   character ROM is registered on the system clock (BV5 now passes it in).
 * `aldff_map.v`: the iCE40 flip-flops have no asynchronous load (used in
   DC012 and the TR1602); yosys rebuilds them from a flip-flop and a latch.
-* `scan_doubler.vhd` samples on the rising edge of clk48 (`SAMPLE_RISING`);
-  the Nexys build keeps the falling edge.
+* `scan_doubler.vhd` samples the native video a quarter clk48 period after
+  the clk48 rising edge, on a clk96 falling edge (`SAMPLE_PHASE => 1`, set
+  by `VIDEO_PHASE` in `top_vt100_ice40.vhd`); the Nexys build keeps the
+  clk48 falling edge (phase 2). The dot clocks are divided from clk48 in
+  fabric and pass through the fabric clock mux, so from nextpnr's delays
+  (SDF) the video, hdrive and vdrive change 8-22 ns after a clk48 rising
+  edge, which covers both clk48 edges: sampling vdrive while it settles
+  gave false vertical syncs, seen as flicker. The quarter point had 3 ns or
+  more of margin on the seed 1 build. nextpnr does not check this path (it
+  cannot time clocks made in fabric), so it can move with the placement.
 * BV6 takes the system clock frequency as a generic (`SYS_CLK_HZ`) for the
   keyboard debounce timers.
 
