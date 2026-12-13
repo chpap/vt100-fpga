@@ -46,11 +46,6 @@ use work.dc0112_pkg.all;
 use work.vt100_pkg.all;
 
 entity top_vt100_ice40 is
-  generic (
-    -- scan doubler sample point, in quarters of a clk48 period after its
-    -- rising edge (SAMPLE_PHASE in scan_doubler.vhd)
-    VIDEO_PHASE : natural range 0 to 3 := 1
-  );
   port (
     clk100   : in  std_logic;                     -- 100 MHz oscillator
     but1_n   : in  std_logic;                     -- BUT1, low when pressed: reset
@@ -154,13 +149,12 @@ begin
 
   -- VGA through the scan doubler, as in top_vt100.vhd. nat_r(3) / nat_r(2)
   -- are the DC012 VIDEO OUT 2 / 1 levels (J9_COMP, already blanked).
-  -- Sample point: here the dot clocks are divided from clk48 in fabric and
-  -- pass through the fabric clock muxes, so the video, blanking and drives
-  -- change anywhere from about 8 to 22 ns after a clk48 rising edge (one
-  -- clk48 period is 20.8 ns). Neither clk48 edge is clear of that; the
-  -- quarter point (a clk96 falling edge, 5.2 ns after the rising edge) is.
+  -- SAMPLE_RISING: here the dot clocks are made from clk48 in fabric, so
+  -- the video changes a few ns after a clk48 rising edge, close to the
+  -- falling edge the Nexys build samples on. The next rising edge is half a
+  -- clk48 period further from it.
   scan_doubler_inst: entity work.scan_doubler
-    generic map (SAMPLE_PHASE => VIDEO_PHASE)
+    generic map (SAMPLE_RISING => true)
     port map (
       clk_s_i   => clk48,
       clk_o_i   => clk96,

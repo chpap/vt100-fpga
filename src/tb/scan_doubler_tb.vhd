@@ -17,8 +17,7 @@
 --
 -- Generics: MODE_A, MODE_B as in dc011_timing_tb (0 = 80 col interlaced,
 -- 1 = 132 col interlaced, 2 = 60 Hz, 3 = 50 Hz), FIELD_LINES = expected
--- output lines per field, INTERLACED = 1 to allow +-1 line, SAMPLE_PHASE
--- as in scan_doubler.vhd (2 = Nexys, 1 = iCE40).
+-- output lines per field, INTERLACED = 1 to allow +-1 line.
 --
 -- Run all modes with:  make scan_doubler
 -- ============================================================================
@@ -33,8 +32,7 @@ entity scan_doubler_tb is
     MODE_B      : integer := 2;
     FIELD_LINES : integer := 524;
     INTERLACED  : integer := 0;
-    N_FIELDS    : integer := 2;
-    SAMPLE_PHASE : integer := 2
+    N_FIELDS    : integer := 2
   );
 end entity;
 
@@ -107,8 +105,7 @@ begin
   end process;
 
   dut: entity work.scan_doubler
-    generic map (WIDTH => 2, ADDR_BITS => 12, HS_START => HS_START, HS_LEN => HS_LEN, VS_LINES => VS_LINES,
-                 SAMPLE_PHASE => SAMPLE_PHASE)
+    generic map (WIDTH => 2, ADDR_BITS => 12, HS_START => HS_START, HS_LEN => HS_LEN, VS_LINES => VS_LINES)
     port map (clk_s_i => clk48, clk_o_i => clk97, video_i => video, hdrive_i => hdrive, vdrive_i => vdr,
               video_o => vid_o, n_hsync_o => n_hs, n_vsync_o => n_vs);
 
