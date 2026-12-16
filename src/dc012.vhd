@@ -155,13 +155,26 @@ begin
  --       latch_in => ( revvid_i & n_d_h_i & n_d_w_i ),
  --       latch_out => latch1
  --     );
+  -- First line attribute latch (TM 4.6.3.2): the scroll, D HEIGHT L and
+  -- D WIDTH L bits of the high address byte that the DMA read after the
+  -- terminator. It is clocked at the end of the ADDR LD L pulse (CHAR CLK
+  -- falling), like the DC011 DW holding flip-flop and the BV5 A13
+  -- flip-flop. ADDR LD L falls on the same CHAR CLK edge where the BV5
+  -- character latch changes from the terminator (7FH) to that byte, so
+  -- clocking on the falling edge was a race on the FPGA: a bit routed more
+  -- slowly than ADDR LD L kept its 7FH value (1). A late D WIDTH L made a
+  -- double-height bottom half a top half, or a double-width line normal in
+  -- the DC012 while the DC011 drew it double width, so HOLD REQUEST was not
+  -- extended, the next line's address was loaded wrong and the following
+  -- lines came from the wrong screen RAM. Half a character later the latch
+  -- has held the byte for a long time.
   latch1_proc: process (n_addr_ld_i,vrst_i) is
     begin
      if( vrst_i = '1' ) then
           -- VERT RESET H clears the line attributes (TM 4.6.2.10): no scroll,
           -- and D HEIGHT L / D WIDTH L inactive (high), i.e. a normal line
           latch1 <= "011";
-      elsif falling_edge(n_addr_ld_i) then
+      elsif rising_edge(n_addr_ld_i) then
           latch1 <= ( revvid_i & n_d_h_i & n_d_w_i );
       end if;
   end process latch1_proc;
