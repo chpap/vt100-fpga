@@ -21,7 +21,9 @@ PART = xc7a100tcsg324-1
 CHIPFAM = artix7
 # nextpnr-himbaechel has no Python (--pre-pack); the clk100 period comes from
 # the XDC create_clock. Timing failures on the fabric clocks are reported only.
-PNR_ARGS = --timing-allow-fail
+# --ignore-loops: the latches of openxc7/latch_map.v are LUT feedback loops,
+# which nextpnr's timing analysis otherwise refuses.
+PNR_ARGS = --timing-allow-fail --ignore-loops
 X11_INCLUDE_DIR = /opt/homebrew/include
 X11_LIB_DIR = /opt/homebrew/lib
 
@@ -133,10 +135,36 @@ FILENAME_JSON = $(TOP).json
 YOSYS_SYNTH_FLAGS = -widemux 5
 
 # Note : If using abc9, need to set the intended clock period (in ps) with this command : scratchpad -set abc9.D <ps>
-$(JSON) : $(VT100_VHDL_SOURCES) $(VT100_TOP_VHDL)
+#
+# synth_xilinx runs in three parts so that two things nextpnr cannot place are
+# removed first (the same flow as the `oss` branch's Makefile.openxc7):
+# - Internal tri-states (TR1602 receiver and status bits, i8251a data out):
+#   opt_expr + openxc7/tribuf_map.v turn the always-enabled ones (kb_uart ties
+#   its TR1602 RRD low) into wires, then "tribuf -logic" turns the rest into
+#   multiplexers. The fabric has no internal tri-states and nextpnr cannot
+#   place a $_TBUF_.
+# - Latches (TR1602 control register, kb_uart LATCH1): before synth_xilinx
+#   maps flip-flops, the same dfflegalize it would run leaves each latch as a
+#   $_DLATCH_*_ cell, and openxc7/latch_map.v turns it into LUT logic, since
+#   nextpnr cannot place LDCE/LDPE. Each is a LUT feeding its own input, hence
+#   --ignore-loops in PNR_ARGS.
+YOSYS_CMDS = ghdl $(GHDL_SYNTH_FLAGS) $(VT100_VHDL_SOURCES) $(VT100_TOP_VHDL) -e $(VT100_TOP_MODULE); \
+             read_verilog -sv $(VT100_VERILOG_SOURCES); \
+             scratchpad -set abc9.D 5000; \
+             synth_xilinx $(SYNTH_OPTS) -flatten -abc9 -arch xc7 -top $(VT100_TOP_MODULE) -run :prepare; \
+             proc; flatten; opt_expr; opt_clean; \
+             techmap -map openxc7/tribuf_map.v t:$$tribuf t:$$_TBUF_; tribuf -logic; \
+             synth_xilinx $(SYNTH_OPTS) -flatten -abc9 -arch xc7 -top $(VT100_TOP_MODULE) -run prepare:map_ffs; \
+             dfflegalize -cell $$_DFFE_?P?P_ 01 -cell $$_SDFFE_?P?P_ 01 -cell $$_DLATCH_?P?_ 01; \
+             techmap -map openxc7/latch_map.v; \
+             synth_xilinx $(SYNTH_OPTS) -flatten -abc9 -arch xc7 -top $(VT100_TOP_MODULE) -run map_ffs:; \
+             tee -o $(BUILD_DIR)/utilization.txt stat; \
+             write_verilog $(BUILD_DIR)/$(VT100_TOP_MODULE).synth.v; \
+             write_json $(JSON)
+
+$(JSON) : $(VT100_VHDL_SOURCES) $(VT100_TOP_VHDL) $(VT100_VERILOG_SOURCES) openxc7/latch_map.v openxc7/tribuf_map.v
 	mkdir -p $(BUILD_DIR)
-	#$(YOSYS) -l yosys.log -p "scratchpad -set abc9.D 5000 ; synth_xilinx -arch xc7 -top $(VT100_TOP_VHDL) $(YOSYS_SYNTH_FLAGS) ; write_json $@" $^
-	$(YOSYS)  -m ghdl -p 'ghdl -read $(GHDL_SYNTH_FLAGS) $(VT100_VHDL_SOURCES) $(VT100_TOP_VHDL) ; proc ; hierarchy -top $(VT100_TOP_MODULE) ; read_verilog $(VT100_VERILOG_SOURCES); scratchpad -set abc9.D 5000 ; synth_xilinx  $(SYNTH_OPTS) -flatten -abc9 -arch xc7 -top $(VT100_TOP_MODULE); write_verilog $(BUILD_DIR)/$(VT100_TOP_MODULE).synth.v ; write_json $@'
+	$(YOSYS) -m ghdl -l $(BUILD_DIR)/yosys.log -p '$(YOSYS_CMDS)'
 
 	#$(GHDL_CMD) -a $(GHDL_FLAGS) $(VT100_VHDL_SOURCES)
 	#$(GHDL_CMD) -e $(GHDL_FLAGS) $(GVI_LINK_ARGS) $(VT100_TOP_MODULE)

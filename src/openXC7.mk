@@ -67,11 +67,27 @@ ${CHIPDB_BIN}:
 	${BBASM} -l ${CHIPDB}/chipdb-${DIE}.bba $@
 	rm -f ${CHIPDB}/chipdb-${DIE}.bba
 
-$(FASM): $(JSON) ${CHIPDB_BIN} ${XDC}
-	${NEXTPNR} --device ${PART} --chipdb ${CHIPDB_BIN} --json ${JSON} -o xdc=${XDC} -o fasm=$@ ${PNR_ARGS} ${PNR_DEBUG}
+# nextpnr gets a copy of the Vivado XDC with what it cannot read taken out:
+# set_property on get_nets (CLOCK_DEDICATED_ROUTE), the [current_design]
+# bitstream settings, and create_clock's -name/-waveform/-add. Carriage
+# returns (a CRLF checkout) go too, or nextpnr reads a pin as "C12\r". The
+# pins, I/O standards, pull-ups and the clk100 period stay. One sed expression
+# per edit, without { } blocks, so BSD (macOS) sed takes it as well as GNU sed.
+PNR_XDC = ${BUILD_DIR}/${PROJECT}.nextpnr.xdc
+
+${PNR_XDC}: ${XDC}
+	@mkdir -p ${BUILD_DIR}
+	sed -E -e '/get_nets|\[current_design\]/d' \
+	    -e '/^[[:space:]]*create_clock/s/-name[[:space:]]+[^[:space:]]+//' \
+	    -e '/^[[:space:]]*create_clock/s/-waveform[[:space:]]+[{][^}]*[}]//' \
+	    -e '/^[[:space:]]*create_clock/s/[[:space:]]-add([[:space:]]|$$)/ /' \
+	    $< | tr -d '\r' > $@
+
+$(FASM): $(JSON) ${CHIPDB_BIN} ${PNR_XDC}
+	${NEXTPNR} --device ${PART} --chipdb ${CHIPDB_BIN} --json ${JSON} -o xdc=${PNR_XDC} -o fasm=$@ ${PNR_ARGS} ${PNR_DEBUG}
 	
 $(FRAMES): $(FASM)
-	fasm2frames --part ${PART} --db-root ${PRJXRAY_DB_DIR}/${FAMILY} $< > $@
+	fasm2frames --part ${PART} --db-root ${PRJXRAY_DB_DIR}/${FAMILY} $< > $@.tmp && mv $@.tmp $@
 
 $(BITSTREAM): $(FRAMES)
 	xc7frames2bit --part_file ${PRJXRAY_DB_DIR}/${FAMILY}/${PART}/part.yaml --part_name ${PART} --frm_file $< --output_file $@
