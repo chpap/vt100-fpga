@@ -1,7 +1,7 @@
-#NEXTPNR_XILINX_DIR ?= /snap/openxc7/current/opt/nextpnr-xilinx
-NEXTPNR_XILINX_DIR ?= /opt/openxc7/lib
-NEXTPNR_XILINX_PYTHON_DIR ?= ${NEXTPNR_XILINX_DIR}/python
-PRJXRAY_DB_DIR ?= ${NEXTPNR_XILINX_DIR}/external/prjxray-db
+# openXC7 toolchain prefix (toolchain-installer: /opt/openxc7, see its export.sh)
+NEXTPNR_XILINX_DIR ?= /opt/openxc7
+PRJXRAY_DB_DIR ?= ${NEXTPNR_XILINX_DIR}/share/nextpnr/prjxray-db
+NEXTPNR ?= nextpnr-himbaechel
 
 DBPART = $(shell echo ${PART} | sed -e 's/-[0-9]//g')
 SPEEDGRADE = $(shell echo ${PART} | sed -e 's/.*\-\([0-9]\)/\1/g')
@@ -11,7 +11,6 @@ ifeq ($(CHIPDB),)
 CHIPDB = ../chipdb/
 endif
 
-PYPY3 ?= pypy3
 
 TOP ?= ${PROJECT}
 TOP_MODULE ?= ${TOP}
@@ -51,14 +50,25 @@ program: $(BITSTREAM)
 #	yosys -p "synth_xilinx -flatten -abc9 ${SYNTH_OPTS} -arch xc7 -top ${TOP_MODULE}; write_json ${PROJECT}.json" $< ${ADDITIONAL_SOURCES}
 
 # The chip database only needs to be generated once
-# that is why we don't clean it with make clean
-${CHIPDB}/${DBPART}.bin:
-	${PYPY3} ${NEXTPNR_XILINX_PYTHON_DIR}/bbaexport.py --device ${PART} --bba ${DBPART}.bba
-	bbasm -l ${DBPART}.bba ${CHIPDB}/${DBPART}.bin
-	rm -f ${DBPART}.bba
+# that is why we don't clean it with make clean.
+# nextpnr-himbaechel (openXC7/nextpnr, xilinx uarch) reads its own database
+# format, made by xilinx_gen.py per die (xc7a100t) and assembled by bbasm.
+# The old nextpnr-xilinx bbaexport.py databases do not load in it.
+XILINX_GEN ?= ${NEXTPNR_XILINX_DIR}/share/nextpnr/himbaechel/uarch/xilinx/gen/xilinx_gen.py
+BBASM ?= $(or $(wildcard ${NEXTPNR_XILINX_DIR}/bin/bbasm),bbasm)
+PYTHON3 ?= python3
+DIE = $(shell echo ${PART} | sed -E 's/^(xc7[azks][0-9]+t?).*/\1/')
+CHIPDB_BIN = ${CHIPDB}/chipdb-${DIE}.bin
 
-$(FASM): $(JSON) ${CHIPDB}/${DBPART}.bin ${XDC}
-	nextpnr-xilinx --chipdb ${CHIPDB}/${DBPART}.bin --xdc ${XDC} --json ${JSON} --fasm $@ ${PNR_ARGS} ${PNR_DEBUG}
+${CHIPDB_BIN}:
+	@test -f "${XILINX_GEN}" || { echo "error: ${XILINX_GEN} not found: set NEXTPNR_XILINX_DIR to the openXC7/nextpnr install prefix, or XILINX_GEN to xilinx_gen.py" >&2; exit 1; }
+	mkdir -p ${CHIPDB}
+	${PYTHON3} ${XILINX_GEN} --xray ${PRJXRAY_DB_DIR}/${FAMILY} --device ${DIE} --bba ${CHIPDB}/chipdb-${DIE}.bba
+	${BBASM} -l ${CHIPDB}/chipdb-${DIE}.bba $@
+	rm -f ${CHIPDB}/chipdb-${DIE}.bba
+
+$(FASM): $(JSON) ${CHIPDB_BIN} ${XDC}
+	${NEXTPNR} --device ${PART} --chipdb ${CHIPDB_BIN} --json ${JSON} -o xdc=${XDC} -o fasm=$@ ${PNR_ARGS} ${PNR_DEBUG}
 	
 $(FRAMES): $(FASM)
 	fasm2frames --part ${PART} --db-root ${PRJXRAY_DB_DIR}/${FAMILY} $< > $@

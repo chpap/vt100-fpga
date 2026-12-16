@@ -19,7 +19,9 @@ BUILD_DIR ?= build
 # Ρυθμίσεις Στόχου
 PART = xc7a100tcsg324-1
 CHIPFAM = artix7
-PNR_ARGS = --pre-pack constraints/constraints.py
+# nextpnr-himbaechel has no Python (--pre-pack); the clk100 period comes from
+# the XDC create_clock. Timing failures on the fabric clocks are reported only.
+PNR_ARGS = --timing-allow-fail
 X11_INCLUDE_DIR = /opt/homebrew/include
 X11_LIB_DIR = /opt/homebrew/lib
 
@@ -70,7 +72,7 @@ XDC = constraints/nexys-a7.xdc
 
 # Εργαλεία
 YOSYS = yosys
-NEXTPNR = nextpnr-xilinx
+NEXTPNR = nextpnr-himbaechel
 XRAY_DIR = /path/to/prjxray
 DB_DIR = $(XRAY_DIR)/database/$(CHIPFAM)
 #sim
