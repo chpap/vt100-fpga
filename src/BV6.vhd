@@ -53,8 +53,8 @@ entity BV6 is
       BV4_VERT_FREQ_INT_L_i : in std_ulogic;
       BV6_F2_TTL_o : out std_ulogic;
       ps2_en_i  : in std_ulogic := '1';
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       kbd_LEDs_o : out std_ulogic_vector(5 downto 0);
       btn1_i    : in std_logic;
       DEBUG: out std_ulogic_vector(31 downto 0));

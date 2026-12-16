@@ -64,10 +64,9 @@ entity top_vt100_ice40 is
     vga_b    : out std_logic_vector(2 downto 0);
     vga_hs   : out std_logic;
     vga_vs   : out std_logic;
-    -- inout as in the vt100 entity; kb_uart only listens (it drives 'Z'),
-    -- so yosys (deminout) makes these inputs
-    ps2_clk  : inout std_logic;
-    ps2_data : inout std_logic
+    -- inputs: kb_uart only listens
+    ps2_clk  : in    std_logic;
+    ps2_data : in    std_logic
   );
 end entity;
 
