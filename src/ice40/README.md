@@ -69,18 +69,20 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
 ## How it differs from the Nexys build
 
 * Clocks (`clocks_ice40.v`), from the 100 MHz oscillator:
-  * CPU PLL: 25 MHz. It is the system clock (100 MHz on the Nexys) and the
-    i8224 clock (24.8832 MHz on the VT100), so the CPU runs at 2.778 MHz,
-    0.47 % fast, and the baud rates are 0.47 % fast too.
-  * Video PLL: 100 and 50 MHz for the scan doubler. The DC011 dot clocks
-    are clk48 / 2 = 25.0 MHz (132 columns) and clk48 / 3 = 16.67 MHz (80
-    columns), divided in fabric. That is 3.85 % faster than the VT100
-    (32.7 kHz / 62.4 Hz out of the scan doubler), but it locks the video
-    clocks to the 25 MHz system clock: DC011 and BV5 sample video signals on
-    the system clock, and at 96.25 / 48.125 MHz (clk48 / clk25 = 77 / 40)
-    the system clock edges slide across the character clock from character
-    to character and from frame to frame. `VIDEO_CLOCK=96` builds the
-    earlier 96.25 / 48.125 MHz setting (dot clocks 24.06 / 16.04 MHz).
+  * CPU PLL (`CPU_CLOCK`): the system clock (100 MHz on the Nexys) and the
+    i8224 clock (24.8832 MHz on the VT100). Default 24 = 24.0625 MHz, the
+    same VCO as the video PLL, exactly half of clk48: the CPU runs at 2.674
+    MHz and the baud rates are 3.3 % slow. `CPU_CLOCK=25` gives 25 MHz
+    (CPU and baud rates 0.47 % fast).
+  * Video PLL (`VIDEO_CLOCK`): default 96 = 96.25 / 48.125 MHz for the scan
+    doubler, DC011 dot clocks clk48 / 2 = 24.06 MHz (132 columns) and
+    clk48 / 3 = 16.04 MHz (80 columns), divided in fabric. `VIDEO_CLOCK=100`
+    gives 100 / 50 MHz, dot clocks 25.0 / 16.67 MHz (video 3.85 % fast).
+  * The two must be locked to each other: DC011 and BV5 sample video
+    signals on the system clock, and when the two clocks slide against each
+    other (VIDEO_CLOCK=96 with CPU_CLOCK=25: clk48 / clk25 = 77 / 40) some
+    of those crossings fail on some characters of some frames, which shows
+    as flicker. 96 with 24, or 100 with 25, keeps them locked.
   * The bottom PLL uses the IO tiles of SRAM data pins SD4-SD7, which is why
     the SRAM cannot be used with both PLLs.
 * `bufgmux_ice40.vhd`: the iCE40 has no clock multiplexer, so the 80/132
