@@ -20,7 +20,7 @@ ICEPACK  ?= icepack
 ICETIME  ?= icetime
 # Programmer: iceprog (FTDI cable) or ICEPROG=iceprogduino (Olimexino-32U4,
 # as in the Olimex examples); see ice40/README.md.
-ICEPROG  ?= iceprog
+ICEPROG  ?= iceprogduino
 SEED     ?= 1
 # Video PLL (ice40/clocks_ice40.v): 96 = 96.25 / 48.125 MHz, dot clocks
 # 24.06 / 16.04 MHz, close to the VT100's 24.07 / 16.05 (default); 100 =
