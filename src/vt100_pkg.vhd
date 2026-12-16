@@ -119,8 +119,8 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       KBD_CLK_i: in std_ulogic;
       btn1_i: in std_ulogic;
       ps2_en_i: in std_ulogic := '1';  -- '0': PS/2 keys do not reach the key matrix
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       LEDs : out std_ulogic_vector(5 downto 0);
       DEBUG     : out std_ulogic_vector(31 downto 0));
    end component;
@@ -288,8 +288,8 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       kbd_LEDs_o : out std_ulogic_vector(5 downto 0);
       btn1_i: in std_ulogic;
       ps2_en_i  : in std_ulogic := '1';
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       DEBUG: out std_ulogic_vector(31 downto 0));
    end component;
    component AVO is

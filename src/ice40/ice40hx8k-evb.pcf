@@ -33,5 +33,5 @@ set_io vga_vs H2       # GPIO1.18 VGA_VSYNC
 
 # iCE40-IO PS/2 keyboard (pulled up to 5 V through 5.6k with 10k to ground
 # on the iCE40-IO, so the FPGA pin sees about 3.2 V)
-set_io ps2_clk G1      # GPIO1.14 PS2_CLK
-set_io ps2_data J5     # GPIO1.16 PS2_DATA
+set_io -pullup yes ps2_clk G1    # GPIO1.14 PS2_CLK (internal pull-up as well as the board's)
+set_io -pullup yes ps2_data J5   # GPIO1.16 PS2_DATA

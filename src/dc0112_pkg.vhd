@@ -406,8 +406,8 @@ package dc0112_pkg is
      led_o: out  std_logic_vector(7 downto 0);
      sw_i: in  std_logic_vector(15 downto 0);
      kbd_leds_o: out  std_logic_vector(5 downto 0);
-     ps2_clk: inout std_logic;
-     ps2_data: inout std_logic;
+     ps2_clk: in    std_logic;
+     ps2_data: in    std_logic;
      debug_o: out  std_logic_vector(31 downto 0)
     );
   end component;
@@ -661,8 +661,8 @@ entity vt100 is
 	     led_o: out  std_logic_vector(7 downto 0);
 	     sw_i: in std_logic_vector(15 downto 0);
              kbd_leds_o: out  std_logic_vector(5 downto 0);
-             ps2_clk: inout std_logic;
-             ps2_data: inout std_logic;
+             ps2_clk: in    std_logic;
+             ps2_data: in    std_logic;
              debug_o: out  std_logic_vector(31 downto 0)
      );
 end entity;
