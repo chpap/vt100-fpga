@@ -1,0 +1,36 @@
+# Olimex MOD-VGA / MOD-VGA-32MB (Xilinx XC3S200A-4VQ100), VT100 top level
+# top_vt100_s3a (s3a/top_vt100_s3a.vhd).
+#
+# PIN NUMBERS STILL TO BE FILLED IN from the Olimex schematic (or the UCF of
+# Olimex's own MOD-VGA FPGA design): replace every TODO_LOC with the package
+# pin, e.g. LOC = "P89". build_ise.sh refuses to run while a TODO_LOC is
+# left, because unplaced outputs could land on pins the SDRAM or the flash
+# drive.
+#
+# Timing: build_ise.sh adds the PERIOD constraint for clk_in (from
+# CLKIN_MHZ). The DCM outputs get theirs from it automatically.
+
+# Oscillator, on a global clock (GCLK) pin
+NET "clk_in"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33;
+
+# VGA: 3-bit resistor DAC per colour, 2 = MSB (largest current)
+NET "vga_r2"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_r1"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_r0"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_g2"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_g1"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_g0"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_b2"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_b1"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_b0"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_hs"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+NET "vga_vs"    LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | SLEW = FAST | DRIVE = 8;
+
+# PS/2 keyboard connector (inputs only; pull-ups in case the board has none)
+NET "ps2_clk"   LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | PULLUP;
+NET "ps2_data"  LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | PULLUP;
+
+# VT100 comm port on the UEXT connector's UART pins (3.3 V logic):
+# uart_txd to the host's RXD, uart_rxd from the host's TXD.
+NET "uart_txd"  LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33;
+NET "uart_rxd"  LOC = "TODO_LOC" | IOSTANDARD = LVCMOS33 | PULLUP;
