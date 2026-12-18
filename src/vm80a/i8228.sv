@@ -30,8 +30,17 @@
 // last read-bus value taken while DBIN was high and HLDA low, so it keeps the
 // read data after the strobe ends, and during HOLD.
 //
-// sync_i is kept for port compatibility; n_busen_i (tied to
-// HLDA) blocks the write strobes.
+// BUSEN high puts the 8228's data bus driver and its control outputs in the
+// high-impedance state at once (8228 data sheet), and on the VT100 the
+// pull-ups then hold MEMR/MEMW/IOR/IOW/INTA high. So n_busen_i (tied to
+// HLDA) forces the write strobes high on the clock HLDA rises, not one
+// clock later when the registered strobe would end. The 8080 raises HLDA on
+// the same tick that ends WR, and BV4 sets DMA ENA from HLDA on LBA 4; DMA
+// ENA switches A0_H to the video address. With the extra clock, an LBA 4
+// edge in that 10 ns wrote the CPU's data to the DMA address in screen RAM,
+// or sent an I/O write to whichever port that address decodes to.
+//
+// sync_i is kept for port compatibility.
 // ============================================================================
 module i8228 #(
     parameter D_DELAY = 0   // clk_i cycles of delay on write data and MEMW/IOW
@@ -67,8 +76,11 @@ module i8228 #(
     integer k;
     initial for (k = 0; k <= D_DELAY; k = k + 1) db_q[k] = 8'h00;
     assign db_o     = db_q[D_DELAY];
-    assign n_memw_o = memw_q[D_DELAY];
-    assign n_iow_o  = iow_q[D_DELAY];
+    // OR of two clk_i registers, and only one of them changes on any clock:
+    // the strobe register rises 1 + D_DELAY clocks after HLDA does, and it is
+    // high long before HLDA falls. So the strobes cannot glitch.
+    assign n_memw_o = memw_q[D_DELAY] | n_busen_i;
+    assign n_iow_o  = iow_q[D_DELAY]  | n_busen_i;
 
     wire wr_act = ~n_wr_i & ~n_busen_i;
 
