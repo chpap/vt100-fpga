@@ -72,7 +72,10 @@ architecture rtl of clk_plle2 is
 begin
 	-- CLKOUT0 = 800 / 8   = 100 MHz
     -- CLKOUT1 = 800 / 32  = 25 MHz (Πλησιέστερο στο 24.8832 χωρίς fractional MMCM)
-    -- CLKOUT2 = 800 / 33  = 24.24 MHz (Πλησιέστερο στο 24.0734)
+    -- CLKOUT2 = 800 / 32  = 25 MHz video master clock (VT100: 24.0734). It
+    --           used to be 800 / 33 = 24.24 MHz, but then the video clocks
+    --           ran at 33:8 to the 100 MHz system clock and every clk100 <->
+    --           video crossing slid through all phases (see clk_dot_mmcm.vhd).
     -- CLKOUT3 = 800 / 128 = 6.25 MHz (Το χαμηλότερο δυνατό για PLL: DIV=128)
 
     -- Instantiation του αντικειμένου
@@ -83,7 +86,7 @@ begin
         DIVCLK_DIVIDE  => 1,
         CLKOUT0_DIVIDE => 8,      -- 100 MHz
         CLKOUT1_DIVIDE => 32,     -- ~25 MHz 
-        CLKOUT2_DIVIDE => 33,     -- ~24.24 MHz
+        CLKOUT2_DIVIDE => 32,     -- 25 MHz, exactly clk100 / 4
         CLKOUT3_DIVIDE => 128     -- 6.25 MHz
     )
     port map (

@@ -12,7 +12,7 @@
 --     FIELD_LINES +- 1 in interlaced modes, where the fields alternate)
 --   * the output vsync is low for VS_LINES output lines
 --
--- Clocks: clk24 = 24.2424 MHz (the PLL output on the FPGA), clk48 = 2x and
+-- Clocks: clk24 = 25.0 MHz (the PLL output on the Nexys), clk48 = 2x and
 -- clk97 = 4x, all phase aligned like the clk_dot_mmcm outputs.
 --
 -- Generics: MODE_A, MODE_B as in dc011_timing_tb (0 = 80 col interlaced,
@@ -37,7 +37,7 @@ entity scan_doubler_tb is
 end entity;
 
 architecture sim of scan_doubler_tb is
-  constant T24      : time    := 41.25 ns;     -- 800 MHz / 33, as on the FPGA
+  constant T24      : time    := 40 ns;        -- 800 MHz / 32, as on the Nexys
   constant HS_START : natural := 60;
   constant HS_LEN   : natural := 370;
   constant VS_LINES : natural := 2;

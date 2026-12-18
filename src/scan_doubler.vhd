@@ -26,11 +26,11 @@
 --
 -- Clocks. All three come from clk_dot_mmcm and are phase aligned with the
 -- DC011 master clock (clk24):
---   clk_s_i = 2 x clk24 (48.48 MHz on the FPGA). The native video is sampled
+--   clk_s_i = 2 x clk24 (50 MHz on the Nexys). The native video is sampled
 --             here. Every dot of every mode is a whole number of samples:
 --             132 col = 2, 80 col = 3, double width = 4 or 6. One native line
 --             (1530 clk24 periods) is 3060 samples.
---   clk_o_i = 4 x clk24 (96.97 MHz). Playback: one stored sample per clock,
+--   clk_o_i = 4 x clk24 (100 MHz). Playback: one stored sample per clock,
 --             so each output line takes half a native line.
 -- The native signals are sampled on the falling edge of clk_s_i: every dot
 -- clock edge lines up with a rising edge of clk_s_i, so the falling edge is
