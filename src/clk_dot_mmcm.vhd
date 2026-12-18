@@ -23,18 +23,29 @@
 -- decoding two counters clocked on opposite edges. That output can glitch on
 -- an FPGA, and it drove the whole video chain.
 --
--- With the current PLL settings the input is 800/33 = 24.2424 MHz:
---   VCO    = 24.2424 * 36 / 1 = 872.73 MHz   (MMCM VCO range 600..1200 MHz)
---   CLKOUT0 = VCO / 54          = 16.1616 MHz (= 2/3 of the input)
+-- With the current PLL settings the input is 800/32 = 25.0 MHz:
+--   VCO    = 25.0 * 36 / 1 = 900 MHz        (MMCM VCO range 600..1200 MHz)
+--   CLKOUT0 = VCO / 54          = 16.6667 MHz (= 2/3 of the input)
 --   CLKFBOUT = VCO / 36          = input frequency, fed back through a BUFG,
 --   so CLKOUT0's rising edges line up with the input's (one in every three).
---   CLKOUT1 = VCO / 18          = 48.4848 MHz (2 x input), scan doubler
---   CLKOUT2 = VCO / 9           = 96.9697 MHz (4 x input), scan doubler
---   CLKOUT3 = VCO / 36          = 24.2424 MHz (= input). The design uses this
+--   CLKOUT1 = VCO / 18          = 50 MHz (2 x input), scan doubler
+--   CLKOUT2 = VCO / 9           = 100 MHz (4 x input), scan doubler
+--   CLKOUT3 = VCO / 36          = 25.0 MHz (= input). The design uses this
 --   one, not the PLL output, as its 24 MHz clock: all four outputs leave the
 --   same MMCM through matched BUFGs, so clk24 and clk16 stay phase-aligned
 --   however the PLL output is routed to CLKIN1. (Using the PLL output beside
 --   clk16 gave 2.4 ns of skew and hold violations in DC011.)
+--
+-- Why 25.0 and not 24.24 MHz (800/33) as before: the CPU, RAM and I/O run
+-- on clk100, and the video chain hands them HOLD REQ, the vertical interrupt,
+-- LBA4/LBA7, DMA addresses and RAM data. At 24.24 MHz the ratio to clk100 is
+-- 33:8, so the clock edges slide past each other and every crossing hits its
+-- worst phase every 330 ns, and Vivado can only time those paths against a
+-- 1.25 ns edge gap. At 25.0 MHz every video clock is an integer fraction or
+-- multiple of clk100 (/4, /6, x1/2, x1), the phase is fixed and the crossings
+-- are timed for real. The same change (PR 35) cured the iCE40's flicker.
+-- Cost: the video runs 3.85% fast (16.67 MHz dots, ~16.3 kHz lines, ~62 Hz
+-- fields), as on the iCE40.
 -- If the PLL output frequency changes, update CLKIN1_PERIOD; the 2/3 ratio
 -- holds for any input that keeps the VCO in range.
 --
@@ -130,16 +141,16 @@ begin
   mmcm_inst : MMCME2_ADV
     generic map (
       BANDWIDTH        => "OPTIMIZED",
-      CLKIN1_PERIOD    => 41.250,   -- 24.2424 MHz (PLL: 800 MHz / 33)
+      CLKIN1_PERIOD    => 40.000,   -- 25.0 MHz (PLL: 800 MHz / 32)
       DIVCLK_DIVIDE    => 1,
-      CLKFBOUT_MULT_F  => 36.000,   -- VCO = 872.73 MHz
+      CLKFBOUT_MULT_F  => 36.000,   -- VCO = 900 MHz
       CLKFBOUT_PHASE   => 0.000,
-      CLKOUT0_DIVIDE_F => 54.000,   -- 16.1616 MHz = 2/3 of input (integer divide)
+      CLKOUT0_DIVIDE_F => 54.000,   -- 16.6667 MHz = 2/3 of input (integer divide)
       CLKOUT0_PHASE    => 0.000,
       CLKOUT0_DUTY_CYCLE => 0.500,
-      CLKOUT1_DIVIDE   => 18,       -- 48.4848 MHz = 2 x input (scan doubler)
-      CLKOUT2_DIVIDE   => 9,        -- 96.9697 MHz = 4 x input (scan doubler)
-      CLKOUT3_DIVIDE   => 36,       -- 24.2424 MHz = input, for DC011 and the CPU
+      CLKOUT1_DIVIDE   => 18,       -- 50 MHz = 2 x input (scan doubler)
+      CLKOUT2_DIVIDE   => 9,        -- 100 MHz = 4 x input (scan doubler)
+      CLKOUT3_DIVIDE   => 36,       -- 25.0 MHz = input, for DC011 and the CPU
       COMPENSATION     => "ZHOLD",
       STARTUP_WAIT     => FALSE
     )
