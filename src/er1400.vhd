@@ -106,7 +106,10 @@ architecture syn of er1400 is
       return m;
    end function;
 
-   shared variable nvram : nvram_type := nvr_init;
+   -- A signal, not a shared variable: with a shared variable the Vivado
+   -- build came up at 9600 baud, i.e. without the preload (synthesis tools
+   -- handle initial values of signals reliably, of shared variables not).
+   signal nvram : nvram_type := nvr_init;
    signal data_buf : std_ulogic_vector(13 downto 0) := (others => '0');
    signal address_buf : std_ulogic_vector(19 downto 0) := (others => '0');
    signal valid10, valid1 : boolean := false;
@@ -142,14 +145,14 @@ begin
       -- Erase: the addressed word becomes all zeros (TM 4.5.3).
       when "101" =>
         if valid10 and valid1 then
-          nvram(address) := (others => '0');
+          nvram(address) <= (others => '0');
         end if;
       -- Accept Data: serial data into the data register, MSB first.
       when "000" => data_buf <= data_buf(12 downto 0) & data_i;
       -- Write: a write can only set bits, so it is done after an erase.
       when "100" =>
         if valid10 and valid1 then
-          nvram(address) := nvram(address) or data_buf;
+          nvram(address) <= nvram(address) or data_buf;
         end if;
       -- Standby ("111") and Not Used ("011"): nothing.
       when others => null;
