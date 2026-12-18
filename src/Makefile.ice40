@@ -6,6 +6,8 @@
 #   make -f Makefile.ice40 prog     write it to the board's SPI flash
 #   make -f Makefile.ice40 prog_sram load it into the FPGA only (iceprog -S)
 #   make -f Makefile.ice40 SEED=4    another placement seed if timing fails
+#   make -f Makefile.ice40 TIMING_FAIL_OK=1   keep the bitstream even if a
+#                                    clock misses its target
 #   make -f Makefile.ice40 VIDEO_CLOCK=100 video PLL at 100 / 50 MHz
 #   make -f Makefile.ice40 CPU_CLOCK=25    system / i8224 clock at 25 MHz
 #   make -f Makefile.ice40 clean
@@ -22,6 +24,7 @@ ICETIME  ?= icetime
 # as in the Olimex examples); see ice40/README.md.
 ICEPROG  ?= iceprogduino
 SEED     ?= 1
+TIMING_FAIL_OK ?= 0
 # Video PLL (ice40/clocks_ice40.v): 96 = 96.25 / 48.125 MHz, dot clocks
 # 24.06 / 16.04 MHz, close to the VT100's 24.07 / 16.05 (default); 100 =
 # 100 / 50 MHz, dot clocks 25.0 / 16.67 MHz.
@@ -122,8 +125,12 @@ $(ASC): $(JSON) $(PCF) ice40/clocks.py
 	@grep -A6 'Device utilisation' $(NEXTPNR_LOG) | tail -n 7
 	@grep 'Hold/min time violations' $(BUILD_DIR)/timing.log || true
 	@if grep 'FAIL at' $(BUILD_DIR)/timing.log; then \
-	  echo "nextpnr: setup timing failed, try another SEED=<n>"; \
-	  rm -f $@.tmp; exit 1; fi
+	  if [ "$(TIMING_FAIL_OK)" = 1 ]; then \
+	    echo "nextpnr: setup timing failed, keeping the result (TIMING_FAIL_OK=1)"; \
+	  else \
+	    echo "nextpnr: setup timing failed, try another SEED=<n> or TIMING_FAIL_OK=1"; \
+	    rm -f $@.tmp; exit 1; \
+	  fi; fi
 	@mv $@.tmp $@
 
 $(BIN): $(ASC)
