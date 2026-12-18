@@ -32,8 +32,8 @@ entity kb_uart is
       KBD_CLK_i: in std_ulogic;
       btn1_i: in std_ulogic;
       ps2_en_i: in std_ulogic := '1';  -- '0': PS/2 keys do not reach the key matrix
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       LEDs : out std_ulogic_vector(5 downto 0);
       DEBUG     : out std_ulogic_vector(31 downto 0));
 end kb_uart;
@@ -96,11 +96,10 @@ begin
     port map(clk => clk_i, ps2_clk => ps2_clk, ps2_data => ps2_data,
              key_addr_i => counter(7 downto 1), key_down_o => ps2_key_down,
              code_new_o => ps2_code_new, code_o => ps2_code);
-    -- Receive only: release both lines (open collector, pulled up by the
-    -- keyboard/USB host). Without this the inout ports drive 'U' in
-    -- simulation and the keyboard is never heard.
-    ps2_clk  <= 'Z';
-    ps2_data <= 'Z';
+    -- Receive only: ps2_clk and ps2_data are inputs (the lines are open
+    -- collector, pulled up by the keyboard). They used to be inout ports
+    -- driven 'Z' here; in the iCE40 build yosys turned that into a constant
+    -- 0 on both pins and removed the PS/2 receiver.
 
     -- Test button: each press types the next VT100 key address.
     --

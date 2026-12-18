@@ -18,6 +18,9 @@ use ieee.numeric_std.all;
 use work.vt100_pkg.all;
 
 entity BV6 is
+   generic(
+      SYS_CLK_HZ : positive := 100_000_000  -- frequency of clk_i
+   );
    port( clk_i : in std_ulogic;
       clk24_i    : in  std_ulogic;
       n_reset_i : in std_ulogic;
@@ -50,14 +53,23 @@ entity BV6 is
       BV4_VERT_FREQ_INT_L_i : in std_ulogic;
       BV6_F2_TTL_o : out std_ulogic;
       ps2_en_i  : in std_ulogic := '1';
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       kbd_LEDs_o : out std_ulogic_vector(5 downto 0);
       btn1_i    : in std_logic;
       DEBUG: out std_ulogic_vector(31 downto 0));
 end BV6;
 
 architecture rtl of BV6 is
+   -- smallest n with 2^n clk_i periods >= 5 us (9 at 100 MHz, as before)
+   function ps2_debounce_size(f : positive) return natural is
+      variable n : natural := 0;
+   begin
+      while 2 ** n < f / 200_000 loop
+         n := n + 1;
+      end loop;
+      return n;
+   end function;
    signal BV6_RESET_H : std_ulogic;
    signal BV6_INTR_H : std_ulogic;
    signal BV6_KBD_TBMT_H: std_ulogic;
@@ -155,7 +167,15 @@ begin
             trc_i    => LBA_i(4) 
         );
 
-   KB_UART_INST: kb_uart port map(
+   -- kb_uart's timings scale with clk_i (defaults are for 100 MHz): PS/2
+   -- debounce 2^size clocks ~ 5 us, test button debounce 10 ms and shortest
+   -- key-down time 100 ms.
+   KB_UART_INST: kb_uart generic map(
+     clk_freq => SYS_CLK_HZ,
+     ps2_debounce_counter_size => ps2_debounce_size(SYS_CLK_HZ),
+     btn_debounce_cycles => SYS_CLK_HZ / 100,
+     btn_min_hold_cycles => SYS_CLK_HZ / 10)
+   port map(
      clk_i => clk_i,
      RX_KBD_o => RX_KBD,
      TX_KBD_i => TX_KBD,

@@ -107,14 +107,20 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
     );
    end component TR1602;
    component kb_uart is
+   generic(
+      clk_freq                  : integer := 100_000_000;
+      ps2_debounce_counter_size : integer := 9;
+      btn_debounce_cycles       : positive := 1_000_000;
+      btn_min_hold_cycles       : natural := 10_000_000;
+      btn_first_key             : std_ulogic_vector(6 downto 0) := "1111010");
    port( clk_i : in std_ulogic;
       RX_KBD_o: out std_ulogic;
       TX_KBD_i: in std_ulogic;
       KBD_CLK_i: in std_ulogic;
       btn1_i: in std_ulogic;
       ps2_en_i: in std_ulogic := '1';  -- '0': PS/2 keys do not reach the key matrix
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       LEDs : out std_ulogic_vector(5 downto 0);
       DEBUG     : out std_ulogic_vector(31 downto 0));
    end component;
@@ -248,6 +254,7 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       );
    end component;
    component BV6 is
+   generic( SYS_CLK_HZ : positive := 100_000_000 );
    port( clk_i : in std_logic;
       clk24_i    : in  std_logic;
       n_reset_i : in std_logic;
@@ -281,8 +288,8 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       kbd_LEDs_o : out std_ulogic_vector(5 downto 0);
       btn1_i: in std_ulogic;
       ps2_en_i  : in std_ulogic := '1';
-      ps2_clk	: inout std_ulogic;
-      ps2_data  : inout std_ulogic;
+      ps2_clk	: in    std_ulogic;
+      ps2_data  : in    std_ulogic;
       DEBUG: out std_ulogic_vector(31 downto 0));
    end component;
    component AVO is

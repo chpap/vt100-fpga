@@ -26,15 +26,16 @@
 --
 -- Clocks. All three come from clk_dot_mmcm and are phase aligned with the
 -- DC011 master clock (clk24):
---   clk_s_i = 2 x clk24 (48.48 MHz on the FPGA). The native video is sampled
+--   clk_s_i = 2 x clk24 (50 MHz on the Nexys). The native video is sampled
 --             here. Every dot of every mode is a whole number of samples:
 --             132 col = 2, 80 col = 3, double width = 4 or 6. One native line
 --             (1530 clk24 periods) is 3060 samples.
---   clk_o_i = 4 x clk24 (96.97 MHz). Playback: one stored sample per clock,
+--   clk_o_i = 4 x clk24 (100 MHz). Playback: one stored sample per clock,
 --             so each output line takes half a native line.
 -- The native signals are sampled on the falling edge of clk_s_i: every dot
 -- clock edge lines up with a rising edge of clk_s_i, so the falling edge is
--- half a sample (10 ns) away from any change.
+-- half a sample (10 ns) away from any change. (SAMPLE_RISING selects the
+-- rising edge instead, for the iCE40 build.)
 --
 -- Line buffer: two banks of 2**ADDR_BITS samples (ping-pong). The write side
 -- fills one bank while the read side plays the other one twice.
@@ -63,7 +64,13 @@ entity scan_doubler is
     ADDR_BITS : positive := 12;   -- samples per bank: 2**12 = 4096 >= 3060
     HS_START  : natural  := 60;   -- output hsync start, in samples from hdrive rise
     HS_LEN    : natural  := 370;  -- output hsync width, in output clocks (3.8 us)
-    VS_LINES  : natural  := 2     -- output vsync width, in output lines
+    VS_LINES  : natural  := 2;    -- output vsync width, in output lines
+    -- false: sample the native signals on the falling edge of clk_s_i (the
+    -- Nexys build, where the dot clocks come out of the MMCM aligned with
+    -- clk_s_i). true: sample on the rising edge (the iCE40 build, where the
+    -- dot clocks are divided from clk_s_i in fabric and the video changes
+    -- some ns after a clk_s_i rising edge).
+    SAMPLE_RISING : boolean := false
   );
   port (
     clk_s_i   : in  std_ulogic;   -- sample clock, 2 x clk24
@@ -115,14 +122,27 @@ begin
   ---------------------------------------------------------------------------
   -- Write side
   ---------------------------------------------------------------------------
-  sample: process (clk_s_i)
-  begin
-    if falling_edge(clk_s_i) then
-      vid_f <= video_i;
-      hd_f  <= hdrive_i;
-      vd_f  <= vdrive_i;
-    end if;
-  end process;
+  sample_fall: if not SAMPLE_RISING generate
+    sample: process (clk_s_i)
+    begin
+      if falling_edge(clk_s_i) then
+        vid_f <= video_i;
+        hd_f  <= hdrive_i;
+        vd_f  <= vdrive_i;
+      end if;
+    end process;
+  end generate;
+
+  sample_rise: if SAMPLE_RISING generate
+    sample: process (clk_s_i)
+    begin
+      if rising_edge(clk_s_i) then
+        vid_f <= video_i;
+        hd_f  <= hdrive_i;
+        vd_f  <= vdrive_i;
+      end if;
+    end process;
+  end generate;
 
   write_side: process (clk_s_i)
   begin

@@ -56,7 +56,60 @@ architecture syn of er1400 is
    -- Erase and write complete in one clock (the firmware holds them for
    -- about 20 ms).
    type nvram_type is array (0 to 99) of std_ulogic_vector(13 downto 0);
-   shared variable nvram : nvram_type := (others => (others => '0'));
+
+   -- Power-up contents: a valid SET-UP saved by the firmware, so it does
+   -- not report an NVR error and fall back to its ROM defaults (9600 baud,
+   -- VT52 mode, local). Words 0-49 hold the RAM bytes 217Bh-21ACh that the
+   -- firmware recalls at power-up (ROM 175Bh), word 50 the checksum: start
+   -- with 01h, then for each byte rotate left (RLC) and XOR the byte.
+   -- Values are as the firmware sees them; the firmware uses only the low
+   -- 8 bits of each 14-bit word.
+   type setup_bytes_t is array (0 to 49) of natural range 0 to 255;
+   constant SETUP_BYTES : setup_bytes_t := (
+      -- 217B-21A1: tab stops and answerback, ROM defaults (80h each)
+      0 to 38 => 16#80#,
+      39 => 16#00#,  -- 21A2  80 columns
+      40 => 16#08#,  -- 21A3  brightness (ROM default)
+      41 => 16#6E#,  -- 21A4  8251 mode (recomputed from 21A9 anyway)
+      42 => 16#00#,  -- 21A5  on line (ROM default 20h = local)
+      43 => 16#D0#,  -- 21A6  SET-UP B block 1: smooth scroll, autorepeat,
+                     --       dark screen, block cursor (ROM default)
+      44 => 16#70#,  -- 21A7  block 2: keyclick, ANSI (VT100) mode,
+                     --       auto XON/XOFF (ROM default 50h = VT52 mode)
+      45 => 16#20#,  -- 21A8  block 3: new line mode on (ROM default 00h)
+      46 => 16#20#,  -- 21A9  block 4: no parity, 8 bits, 60 Hz
+      47 => 16#00#,  -- 21AA  STP switches
+      48 => 16#80#,  -- 21AB  transmit speed 1200 baud (code 8 in bits 7-4)
+      49 => 16#80#); -- 21AC  receive speed 1200 baud
+
+   -- The firmware sends the units digit of word n in the first group of 10
+   -- address bits and the tens digit in the second (ROM 192Bh), bit 0 of
+   -- each group first. This model takes the first group as its own tens
+   -- digit and counts bits from the other end, so firmware word n is
+   -- nvram((9 - n mod 10) * 10 + 9 - n / 10).
+   -- The data line is inverted both ways on BV2: the chip stores the
+   -- complement of what the firmware writes and reads.
+   function nvr_index(n : natural) return natural is
+   begin
+      return (9 - n mod 10) * 10 + 9 - n / 10;
+   end function;
+
+   function nvr_init return nvram_type is
+      variable m : nvram_type := (others => (others => '0'));
+      variable c : unsigned(7 downto 0) := x"01";
+   begin
+      for n in SETUP_BYTES'range loop
+         m(nvr_index(n)) := not std_ulogic_vector(to_unsigned(SETUP_BYTES(n), 14));
+         c := rotate_left(c, 1) xor to_unsigned(SETUP_BYTES(n), 8);
+      end loop;
+      m(nvr_index(50)) := not std_ulogic_vector(resize(c, 14));
+      return m;
+   end function;
+
+   -- A signal, not a shared variable: with a shared variable the Vivado
+   -- build came up at 9600 baud, i.e. without the preload (synthesis tools
+   -- handle initial values of signals reliably, of shared variables not).
+   signal nvram : nvram_type := nvr_init;
    signal data_buf : std_ulogic_vector(13 downto 0) := (others => '0');
    signal address_buf : std_ulogic_vector(19 downto 0) := (others => '0');
    signal valid10, valid1 : boolean := false;
@@ -92,14 +145,14 @@ begin
       -- Erase: the addressed word becomes all zeros (TM 4.5.3).
       when "101" =>
         if valid10 and valid1 then
-          nvram(address) := (others => '0');
+          nvram(address) <= (others => '0');
         end if;
       -- Accept Data: serial data into the data register, MSB first.
       when "000" => data_buf <= data_buf(12 downto 0) & data_i;
       -- Write: a write can only set bits, so it is done after an erase.
       when "100" =>
         if valid10 and valid1 then
-          nvram(address) := nvram(address) or data_buf;
+          nvram(address) <= nvram(address) or data_buf;
         end if;
       -- Standby ("111") and Not Used ("011"): nothing.
       when others => null;

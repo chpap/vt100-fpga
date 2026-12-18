@@ -256,7 +256,7 @@ begin
       DEBUG => debug_bv5
       );
 
-   BV6_INST: BV6 port map( 
+   BV6_INST: BV6 generic map(SYS_CLK_HZ => SYS_CLK_HZ) port map( 
       clk_i => clk100_i,
       clk24_i => clk24_88_i,
       n_reset_i => n_reset_i,
