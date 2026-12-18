@@ -44,8 +44,8 @@ entity top_vt100  is
      cf: out  std_logic;
      cg: out  std_logic;
      dp: out  std_logic;
-     ps2clk: inout std_logic;
-     ps2data: inout std_logic
+     ps2clk: in std_logic;   -- input only: an undriven inout became a constant-driven IOBUF in yosys
+     ps2data: in std_logic
     );
 end entity;
 

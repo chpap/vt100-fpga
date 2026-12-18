@@ -152,8 +152,7 @@ begin
       CLKOUT1_DIVIDE   => 18,       -- 50 MHz = 2 x input (scan doubler)
       CLKOUT2_DIVIDE   => 9,        -- 100 MHz = 4 x input (scan doubler)
       CLKOUT3_DIVIDE   => 36,       -- 25.0 MHz = input, for DC011 and the CPU
-      COMPENSATION     => "ZHOLD",
-      STARTUP_WAIT     => FALSE
+      COMPENSATION     => "ZHOLD"
     )
     port map (
       CLKIN1       => clk24_i,
