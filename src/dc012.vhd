@@ -210,8 +210,13 @@ begin
         scan_counter <= "0000";
       elsif rising_edge(char_clk_i) then
         if hcnt = 3 then
+          -- Wrap 9 -> 0 as 9 + 7 (mod 16), not with a constant. Yosys
+          -- (0.72) opt_dff folds a constant here into a sync reset on this
+          -- async-load FF and then drops it, so on iCE40 the counter ran
+          -- mod 16: every row in the scroll zone was 16 scans tall (tall
+          -- block cursor, wrong double-height halves).
           if offset_counter = "1001" then
-            offset_counter <= "0000";
+            offset_counter <= offset_counter + 7;
           else
             offset_counter <= offset_counter + 1;
           end if;

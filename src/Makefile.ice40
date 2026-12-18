@@ -100,8 +100,16 @@ $(CONFIG): FORCE | $(BUILD_DIR)
 	@echo "VIDEO_CLOCK=$(VIDEO_CLOCK) CPU_CLOCK=$(CPU_CLOCK)" > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 
+# Yosys (0.72) opt_dff can fold a constant next-state into a sync reset on an
+# asynchronous-load flip-flop ("Adding SRST signal on ... ($aldff...)") and
+# then lose it: DC012's offset counter counted mod 16 that way. The build
+# stops if that happens again; write the constant some other way (see the
+# offset counter in dc012.vhd).
 $(JSON): $(VHDL_SOURCES) $(VERILOG_SOURCES) ice40/aldff_map.v $(ROMS) $(CONFIG) | $(BUILD_DIR)
 	$(YOSYS) -m ghdl -l $(BUILD_DIR)/yosys.log -q -p '$(YOSYS_SCRIPT)'
+	@if grep -E 'Adding SRST signal on .*\(\$$aldffe?\)' $(BUILD_DIR)/yosys.log; then \
+	  echo "yosys: sync reset folded into an async-load flip-flop (it would be lost)"; \
+	  rm -f $@; exit 1; fi
 
 # Clock constraints: ice40/clocks.py (the PLL outputs and the dot clocks);
 # --freq is the target for every other clock (DC011's internal clocks).
