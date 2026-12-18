@@ -33,7 +33,7 @@ entity TR1602 is
         pe_o         : out std_ulogic; -- parity error
         fe_o         : out std_ulogic; -- framing error
         oe_o         : out std_ulogic; -- overrun error : DRF (Data Received Flag) was not reset before a new character was transferred to the RHR
-        sfd_i        : in  std_ulogic; -- disconnects PE,FE, OE and THRE , allowing them to be bus connected
+        sfd_i        : in  std_ulogic; -- disconnects PE, FE, OE, DR and THRE, allowing them to be bus connected
         rrc_i        : in  std_ulogic; -- receiver clock frequency: 16x desired receiver shift rate
         n_drr_i      : in std_ulogic; -- data receiver reset (negative logic). level triggered asynchronous reset of the DR (Data Received) line
         dr_o         : out std_ulogic; -- data received. A high level indicates that a complete character has been received
@@ -129,6 +129,8 @@ architecture RTL of TR1602 is
     signal rx_shift_reg: std_ulogic_vector(7 downto 0) := (others => '0');
 
     signal r_dr        : std_ulogic := '0';
+    signal dr_set      : std_ulogic := '0'; -- toggles when a character arrives
+    signal dr_clr      : std_ulogic := '0'; -- follows dr_set while DRR is low
     signal r_pe        : std_ulogic := '0';
     signal r_fe        : std_ulogic := '0';
     signal r_oe        : std_ulogic := '0';
@@ -182,22 +184,16 @@ begin
     end process;
 ---------------------------------------------------------------------------
 --- load Transmitter Holding Register
-    process(n_thrl_i,mr_i,tr_i) 
-    begin
-      if mr_i = '1' then
-        th_reg <= (others => '0');
-      elsif falling_edge(n_thrl_i) then
-            th_reg <= tr_i;
-      end if;
-    end process;
-        
-      
+    -- On the chip the THR follows TR while THRL is low ("a low level enters
+    -- the character into the THR"), so what it holds is the value at the
+    -- rising edge of THRL. It is loaded there, together with the "full" mark.
     process(n_thrl_i,mr_i)
     begin
       if mr_i = '1' then
+        th_reg <= (others => '0');
         thr_flag_held <= not thr_flag;
       elsif rising_edge(n_thrl_i) then
-        -- 1. Φόρτωση από το Bus στο th_reg (στην ανερχόμενη ακμή του n_thrl_i)
+        th_reg <= tr_i;
 	    thr_flag_held  <= thr_flag; -- makes thr_empty false
       end if;
     end process;
@@ -325,7 +321,7 @@ begin
     ---------------------------------------------------------------------------
     -- Λογική Δέκτη (Receiver) & Δειγματοληψία 16x
     ---------------------------------------------------------------------------
-    process(rrc_i, mr_i, n_drr_i)
+    process(rrc_i, mr_i)
         variable rx_wlen       : integer;
         variable rx_parity_bit : std_ulogic;
         variable rx_calc_p     : std_ulogic;
@@ -335,13 +331,10 @@ begin
             rx_busy      <= '0';
             rx_bit_cnt   <= 0;
             rx_shift_reg <= (others => '0');
-            r_dr         <= '0';
             r_pe         <= '0';
             r_fe         <= '0';
             r_oe         <= '0';
             rhr_reg      <= (others => '0');
-        elsif n_drr_i = '0' then
-            r_dr         <= '0'; -- Ασύγχρονος μηδενισμός του Data Received (DR)
         elsif rising_edge(rrc_i) then
             rx_wlen := get_word_length(r_wls);
 
@@ -408,13 +401,31 @@ begin
                             end if;
                         end loop;
                         
-                        r_dr    <= '1';  -- Ενεργοποίηση Data Received Flag
+                        if r_dr = '0' then
+                            dr_set <= not dr_set;  -- Ενεργοποίηση Data Received Flag
+                        end if;
                         rx_busy <= '0'; -- Ο δέκτης είναι πλέον έτοιμος για την επόμενη λήψη
                     end if;
                 end if;
             end if;
         end if;
     end process;
+
+    ---------------------------------------------------------------------------
+    -- Data Received reset. MR, or a low level on DRR, clears DR at once; on
+    -- the chip DRR only clears DR, so the receiver keeps running while DRR is
+    -- low (a character that ends then leaves DR low).
+    -- INTENTIONAL LATCH: dr_clr is transparent while MR is high or DRR is
+    -- low (GHDL synthesis needs --latches, as for the control register).
+    ---------------------------------------------------------------------------
+    process(mr_i, n_drr_i, dr_set)
+    begin
+        if mr_i = '1' or n_drr_i = '0' then
+            dr_clr <= dr_set;
+        end if;
+    end process;
+
+    r_dr <= dr_set xor dr_clr;
 
     ---------------------------------------------------------------------------
     -- Έλεγχος Τρισχιδών Εξόδων (Tri-state / Bus Connection Control)
@@ -430,10 +441,11 @@ begin
     fe_o   <= r_fe                when (sfd_i = '0') else 'Z';
     oe_o   <= r_oe                when (sfd_i = '0') else 'Z';
     thre_o <= thr_empty           when (sfd_i = '0') else 'Z';
-    tre_o <= r_tre                when (sfd_i = '0') else 'Z';
+    dr_o   <= r_dr                when (sfd_i = '0') else 'Z';
 
     -- Μόνιμη οδήγηση των εξόδων που δεν επηρεάζονται από τα rrd_i / sfd_i
-    dr_o  <= r_dr;
+    -- (data sheet: SFD disconnects PE, FE, OE, DR and THRE; TRE stays driven)
+    tre_o <= r_tre;
 
 end architecture RTL;
 
