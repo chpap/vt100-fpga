@@ -63,6 +63,11 @@ architecture rtl of BV2 is
 	signal D_ROM: std_ulogic_vector(7 downto 0);
         signal BV2_NVR_WR_L: std_ulogic;
         signal nvr_din, nvr_dout: std_logic;
+        signal lba7_sync: std_ulogic_vector(2 downto 0) := (others => '0');
+        signal lba7_cnt: integer range 0 to 3 := 0;
+        signal lba7_clean: std_ulogic := '0';
+        attribute ASYNC_REG : string;
+        attribute ASYNC_REG of lba7_sync : signal is "TRUE";
         signal wren_null: std_ulogic := 'Z';
 begin
 -----  IO MEMORY DECODER -----
@@ -112,11 +117,35 @@ begin
   -- is the AND of what the latch and the chip drive, and E48 inverts it
   -- onto NVR DATA H: a stored 1 reads back as 0.
   nvr_din <= '1' when nvr_latch(2) = '1' else not nvr_latch(0);
+
+  -- ER1400 clock. LBA 7 is a gate output (DC011 hor_counter: div(8) xor
+  -- div(7)), so it can glitch when both counter bits change on the same
+  -- character clock, and every glitch on a clock input is an extra NVR
+  -- clock: an extra address or data shift, and the firmware's recall and
+  -- save go wrong. Clock the chip from a registered, glitch-filtered copy
+  -- instead: LBA 7 synchronised to clk_i, and a new level taken only after
+  -- it has been seen on 4 clk_i samples in a row. It lags LBA 7 by under
+  -- 100 ns at 100 MHz (under 300 ns at 25 MHz), while the firmware changes
+  -- the NVR command microseconds after it sees LBA 7 fall.
+  lba7_filter: process(clk_i)
+  begin
+    if rising_edge(clk_i) then
+      lba7_sync <= lba7_sync(1 downto 0) & LBA_i(7);
+      if lba7_sync(2) = lba7_clean then
+        lba7_cnt <= 0;
+      elsif lba7_cnt = 3 then
+        lba7_clean <= lba7_sync(2);
+        lba7_cnt <= 0;
+      else
+        lba7_cnt <= lba7_cnt + 1;
+      end if;
+    end if;
+  end process lba7_filter;
   BV2_NVR_DATA_H_o <= not (nvr_din and nvr_dout);
   ER1400_INST: er1400 port map(
        data_i => nvr_din,
        data_o => nvr_dout,
-       clk_i => not LBA_i(7),
+       clk_i => not lba7_clean,
        c_i => nvr_latch(3 downto 1)   -- (C3, C2, C1)
   );
 
