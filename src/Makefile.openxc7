@@ -1,0 +1,217 @@
+# Open-source bitstream build for the Nexys A7-100T (xc7a100tcsg324-1):
+#
+#   VHDL --(ghdl synth)--> Verilog --(yosys synth_xilinx)--> JSON
+#        --(nextpnr-himbaechel, xilinx uarch)--> FASM --(fpga-as, or fasm2frames + xc7frames2bit)--> .bit
+#
+# Run from src/:      make -f Makefile.openxc7          (or ../build_openxc7.sh)
+# Program the board:  make -f Makefile.openxc7 program  (openFPGALoader, SRAM)
+#                     make -f Makefile.openxc7 flash    (SPI flash)
+#
+# Tools (on PATH, or set the variables below):
+#   ghdl     any GHDL release with synthesis (the github.com/ghdl/ghdl release
+#            tarballs have it). The yosys GHDL plugin is not needed; set
+#            GHDL_PLUGIN=1 to use "yosys -m ghdl" instead of ghdl --out=verilog.
+#   yosys, nextpnr-himbaechel (github.com/openXC7/nextpnr, built with
+#            -DARCH=himbaechel -DHIMBAECHEL_UARCH=xilinx), bbasm, prjxray-db and
+#            fpga-as (or fasm2frames + xc7frames2bit): the openXC7 toolchain.
+#            After a source build with github.com/openXC7/toolchain-installer:
+#            source /opt/openxc7/export.sh
+#
+# This file does not include Makefile, so it needs neither cocotb nor
+# Verilator. The source lists come from sources.mk, like Makefile's.
+
+PART    ?= xc7a100tcsg324-1
+FAMILY  ?= artix7
+BOARD   ?= nexys_a7_100
+TOP     ?= top_vt100
+PROJECT ?= vt100
+XDC     ?= constraints/nexys-a7.xdc
+
+BUILD   ?= build/openxc7
+CHIPDB  ?= chipdb
+
+GHDL    ?= ghdl
+YOSYS   ?= yosys
+NEXTPNR ?= nextpnr-himbaechel
+GHDL_PLUGIN ?= 0
+
+NEXTPNR_XILINX_DIR ?= /opt/openxc7
+PRJXRAY_DB_DIR     ?= $(NEXTPNR_XILINX_DIR)/share/nextpnr/prjxray-db
+
+include sources.mk
+
+VHDL_SOURCES    = $(VT100_VHDL_SOURCES) top_vt100.vhd
+VERILOG_SOURCES = $(CPU_VERILOG_SOURCES)
+# Read by bootrom.vhd / fontrom.vhd during elaboration (paths set in BV2/BV5).
+ROM_FILES       = ../roms/vt100.rom.hex ../roms/character_rom.hex
+
+# --latches: the design has intentional transparent latches that copy the real
+# VT100 hardware (TR1602.vhd control register, kb_uart.vhd LATCH1).
+GHDL_FLAGS       = -fsynopsys --std=08 -frelaxed
+GHDL_SYNTH_FLAGS = $(GHDL_FLAGS) --latches
+
+# yosys: -abc9 needs a target period (ps); 10 ns is the CPU / clk100 domain.
+SYNTH_FLAGS ?= -flatten -abc9
+ABC9_PERIOD_PS ?= 10000
+
+# nextpnr: extra arguments, e.g. PNR_ARGS="--seed 3".
+# The design has many fabric-generated clocks (DC011/DC012 video clocks, the
+# 8251 baud clock, ...) that miss timing on paper, as they do in Vivado, so
+# timing failures are reported but do not stop the build.
+PNR_ARGS ?=
+# --ignore-loops: each latch of openxc7/latch_map.v is a LUT feeding its own
+# input, which nextpnr's timing analysis otherwise refuses.
+PNR_BASE_ARGS = --timing-allow-fail --ignore-loops
+
+JTAG_LINK ?= --board $(BOARD)
+
+DBPART = $(shell echo $(PART) | sed -e 's/-[0-9]//g')
+DIE    = $(shell echo $(PART) | sed -E 's/^(xc7[azks][0-9]+t?).*/\1/')
+
+# The himbaechel chip database generator and assembler, installed with
+# openXC7/nextpnr (the old nextpnr-xilinx bbaexport.py databases do not load
+# in nextpnr-himbaechel). Override XILINX_GEN to use a nextpnr source tree:
+#   XILINX_GEN=<nextpnr>/himbaechel/uarch/xilinx/gen/xilinx_gen.py
+XILINX_GEN ?= $(NEXTPNR_XILINX_DIR)/share/nextpnr/himbaechel/uarch/xilinx/gen/xilinx_gen.py
+BBASM      ?= $(or $(wildcard $(NEXTPNR_XILINX_DIR)/bin/bbasm),bbasm)
+PYTHON     ?= python3
+
+VERILOG_OUT = $(BUILD)/$(TOP).ghdl.v
+JSON        = $(BUILD)/$(PROJECT).json
+FASM        = $(BUILD)/$(PROJECT).fasm
+FRAMES      = $(BUILD)/$(PROJECT).frames
+BITSTREAM   = $(BUILD)/$(PROJECT).bit
+CHIPDB_BIN  = $(CHIPDB)/chipdb-$(DIE).bin
+
+SHELL := /bin/bash
+
+# A failed step must not leave a truncated output that looks up to date.
+.DELETE_ON_ERROR:
+
+.PHONY: all synth pnr bitstream chipdb program flash clean
+all: $(BITSTREAM)
+synth: $(JSON)
+pnr: $(FASM)
+bitstream: $(BITSTREAM)
+chipdb: $(CHIPDB_BIN)
+
+#----------------------------------------------------------------------------
+# 1. VHDL -> Verilog netlist (GHDL). The Xilinx primitives (PLLE2_ADV,
+#    MMCME2_ADV, BUFG, BUFGMUX) and the Verilog CPU (i8xxx) stay black boxes
+#    here; yosys and nextpnr see them as instances.
+#----------------------------------------------------------------------------
+$(VERILOG_OUT): $(VHDL_SOURCES) $(ROM_FILES) sources.mk openxc7/ghdl_verilog_fixup.py
+	@mkdir -p $(BUILD)/ghdl
+	$(GHDL) -a $(GHDL_FLAGS) --workdir=$(BUILD)/ghdl $(VHDL_SOURCES)
+	$(GHDL) synth $(GHDL_SYNTH_FLAGS) --workdir=$(BUILD)/ghdl -Wno-nowrite -Wno-binding \
+	    --out=verilog $(TOP) > $@.tmp
+	@# Drop the $$fatal() calls yosys rejects and split the 64 Kbit ROM
+	@# literals its lexer cannot read.
+	$(PYTHON) openxc7/ghdl_verilog_fixup.py $@.tmp $@
+	@rm -f $@.tmp
+
+#----------------------------------------------------------------------------
+# 2. Synthesis (yosys synth_xilinx)
+#----------------------------------------------------------------------------
+YOSYS_READ_VERILOG = read_verilog $(VERILOG_OUT); read_verilog -sv $(VERILOG_SOURCES)
+YOSYS_READ_PLUGIN  = ghdl $(GHDL_SYNTH_FLAGS) $(VHDL_SOURCES) -e $(TOP); read_verilog -sv $(VERILOG_SOURCES)
+
+ifeq ($(GHDL_PLUGIN),1)
+YOSYS_READ = $(YOSYS_READ_PLUGIN)
+YOSYS_M    = -m ghdl
+JSON_DEPS  = $(VHDL_SOURCES) $(ROM_FILES) sources.mk
+else
+YOSYS_READ = $(YOSYS_READ_VERILOG)
+YOSYS_M    =
+JSON_DEPS  = $(VERILOG_OUT)
+endif
+
+# synth_xilinx in two parts: after reading the cell library, "tribuf -logic"
+# turns the internal tri-state outputs (TR1602 receiver and status bits,
+# i8251a data out) into multiplexers. The FPGA fabric has no internal
+# tri-states, and nextpnr cannot place a $_TBUF_. First opt_expr and
+# openxc7/tribuf_map.v turn the always-enabled ones (kb_uart ties its TR1602
+# RRD low) into wires, or tribuf would keep the keyboard receiver's
+# tri-state, because its bits also reach the kbd_led pins.
+# Before synth_xilinx maps flip-flops, the same dfflegalize it would run
+# leaves every latch as a $_DLATCH_*_ cell, and openxc7/latch_map.v turns
+# those into LUT logic: nextpnr cannot place latches (LDCE/LDPE).
+YOSYS_CMDS = $(YOSYS_READ); \
+             scratchpad -set abc9.D $(ABC9_PERIOD_PS); \
+             synth_xilinx $(SYNTH_FLAGS) -arch xc7 -top $(TOP) -run :prepare; \
+             proc; flatten; opt_expr; opt_clean; \
+             techmap -map openxc7/tribuf_map.v t:$$tribuf t:$$_TBUF_; tribuf -logic; \
+             synth_xilinx $(SYNTH_FLAGS) -arch xc7 -top $(TOP) -run prepare:map_ffs; \
+             dfflegalize -cell $$_DFFE_?P?P_ 01 -cell $$_SDFFE_?P?P_ 01 -cell $$_DLATCH_?P?_ 01; \
+             techmap -map openxc7/latch_map.v; \
+             synth_xilinx $(SYNTH_FLAGS) -arch xc7 -top $(TOP) -run map_ffs:; \
+             tee -o $(BUILD)/utilization.txt stat; \
+             write_json $(JSON)
+
+$(JSON): $(JSON_DEPS) $(VERILOG_SOURCES) openxc7/latch_map.v openxc7/tribuf_map.v Makefile.openxc7
+	@mkdir -p $(BUILD)
+	$(YOSYS) $(YOSYS_M) -l $(BUILD)/yosys.log -q -p '$(YOSYS_CMDS)'
+
+#----------------------------------------------------------------------------
+# 3. Chip database (once per part; "make clean" keeps it)
+#----------------------------------------------------------------------------
+$(CHIPDB_BIN):
+	@test -d "$(PRJXRAY_DB_DIR)/$(FAMILY)" || { \
+	    echo "error: $(PRJXRAY_DB_DIR)/$(FAMILY) not found. Source the openXC7" \
+	         "toolchain's export.sh or set PRJXRAY_DB_DIR." >&2; exit 1; }
+	@mkdir -p $(CHIPDB)
+	@test -f "$(XILINX_GEN)" || { \
+	    echo "error: $(XILINX_GEN) not found. Set NEXTPNR_XILINX_DIR to the" \
+	         "openXC7/nextpnr install prefix, or XILINX_GEN to xilinx_gen.py." >&2; exit 1; }
+	$(PYTHON) $(XILINX_GEN) --xray $(PRJXRAY_DB_DIR)/$(FAMILY) --device $(DIE) --bba $(CHIPDB)/chipdb-$(DIE).bba
+	$(BBASM) -l $(CHIPDB)/chipdb-$(DIE).bba $@
+	rm -f $(CHIPDB)/chipdb-$(DIE).bba
+
+#----------------------------------------------------------------------------
+# 4. Place and route
+#----------------------------------------------------------------------------
+# nextpnr gets a copy of the Vivado XDC with what it cannot read taken out:
+# nextpnr-xilinx 0.8.x stops on any set_property target other than get_ports
+# (the CLOCK_DEDICATED_ROUTE lines on get_nets), and the [current_design]
+# bitstream settings and create_clock's -name/-waveform/-add mean nothing to
+# it. Carriage returns (a CRLF checkout) are removed too: nextpnr would read
+# the last word of a line as "C12\r". The pins, I/O standards, pull-ups and
+# the clk100 period stay. One sed expression per edit, without { } blocks, so
+# that BSD (macOS) sed takes it as well as GNU sed.
+PNR_XDC = $(BUILD)/$(PROJECT).nextpnr.xdc
+
+$(PNR_XDC): $(XDC) Makefile.openxc7
+	@mkdir -p $(BUILD)
+	sed -E -e '/get_nets|\[current_design\]/d' \
+	    -e '/^[[:space:]]*create_clock/s/-name[[:space:]]+[^[:space:]]+//' \
+	    -e '/^[[:space:]]*create_clock/s/-waveform[[:space:]]+[{][^}]*[}]//' \
+	    -e '/^[[:space:]]*create_clock/s/[[:space:]]-add([[:space:]]|$$)/ /' \
+	    $< | tr -d '\r' > $@
+
+$(FASM): $(JSON) $(CHIPDB_BIN) $(PNR_XDC) Makefile.openxc7
+	$(NEXTPNR) --device $(PART) --chipdb $(CHIPDB_BIN) --json $(JSON) \
+	    -o xdc=$(PNR_XDC) -o fasm=$@ \
+	    $(PNR_BASE_ARGS) $(PNR_ARGS) 2>&1 | tee $(BUILD)/nextpnr.log; \
+	    exit $${PIPESTATUS[0]}
+
+#----------------------------------------------------------------------------
+# 5. Bitstream: fpga-as where installed, else the prjxray pair.
+#----------------------------------------------------------------------------
+$(BITSTREAM): $(FASM)
+	if command -v fpga-as >/dev/null 2>&1; then \
+	    fpga-as --prjxray_db_path=$(PRJXRAY_DB_DIR)/$(FAMILY) --part $(PART) $< > $@; \
+	else \
+	    fasm2frames --part $(PART) --db-root $(PRJXRAY_DB_DIR)/$(FAMILY) $< > $(FRAMES) && \
+	    xc7frames2bit --part_file $(PRJXRAY_DB_DIR)/$(FAMILY)/$(PART)/part.yaml \
+	        --part_name $(PART) --frm_file $(FRAMES) --output_file $@; \
+	fi
+	@ls -l $@
+
+program: $(BITSTREAM)
+	openFPGALoader $(JTAG_LINK) --bitstream $<
+
+flash: $(BITSTREAM)
+	openFPGALoader $(JTAG_LINK) --write-flash --bitstream $<
+
+clean:
+	rm -rf $(BUILD)

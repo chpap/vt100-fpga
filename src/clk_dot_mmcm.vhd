@@ -57,25 +57,26 @@ entity clk_dot_mmcm is
 end entity;
 
 architecture rtl of clk_dot_mmcm is
+  -- Only the generics set below are declared. The boolean ones
+  -- (CLKFBOUT/CLKOUTn_USE_FINE_PS, STARTUP_WAIT) are left at their FALSE
+  -- defaults: GHDL writes a boolean generic as 1'b0, and nextpnr-xilinx wants
+  -- these as the strings "FALSE"/"TRUE" (Makefile.openxc7 build).
   component MMCME2_ADV is
     generic (
       BANDWIDTH            : string  := "OPTIMIZED";
       CLKFBOUT_MULT_F      : real    := 5.000;
       CLKFBOUT_PHASE       : real    := 0.000;
-      CLKFBOUT_USE_FINE_PS : boolean := FALSE;
       CLKIN1_PERIOD        : real    := 0.000;
       CLKIN2_PERIOD        : real    := 0.000;
       CLKOUT0_DIVIDE_F     : real    := 1.000;
       CLKOUT0_DUTY_CYCLE   : real    := 0.500;
       CLKOUT0_PHASE        : real    := 0.000;
-      CLKOUT0_USE_FINE_PS  : boolean := FALSE;
       CLKOUT1_DIVIDE       : integer := 1;
       CLKOUT2_DIVIDE       : integer := 1;
       CLKOUT3_DIVIDE       : integer := 1;
       COMPENSATION         : string  := "ZHOLD";
       DIVCLK_DIVIDE        : integer := 1;
-      REF_JITTER1          : real    := 0.010;
-      STARTUP_WAIT         : boolean := FALSE
+      REF_JITTER1          : real    := 0.010
     );
     port (
       CLKFBIN      : in  std_logic;
@@ -140,8 +141,7 @@ begin
       CLKOUT1_DIVIDE   => 18,       -- 48.4848 MHz = 2 x input (scan doubler)
       CLKOUT2_DIVIDE   => 9,        -- 96.9697 MHz = 4 x input (scan doubler)
       CLKOUT3_DIVIDE   => 36,       -- 24.2424 MHz = input, for DC011 and the CPU
-      COMPENSATION     => "ZHOLD",
-      STARTUP_WAIT     => FALSE
+      COMPENSATION     => "ZHOLD"
     )
     port map (
       CLKIN1       => clk24_i,
