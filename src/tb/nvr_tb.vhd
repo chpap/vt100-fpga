@@ -153,10 +153,47 @@ begin
     begin
       return std_ulogic_vector(to_unsigned((n * 16#1B5# + 16#2A3#) mod 16#4000#, 14));
     end function;
+    -- power-up recall check
+    variable got : std_ulogic_vector(13 downto 0);
+    variable b   : unsigned(7 downto 0);
+    variable c   : unsigned(7 downto 0) := x"01";
+    type byte_list is array (0 to 49) of natural;
+    variable bytes : byte_list;
   begin
     wait for 1 us;
     reset_l <= '1';
     send(16#30#);
+
+    -- Power-up contents: recall words 0-50 as the firmware does (ROM 175Bh)
+    -- and check the checksum and the SET-UP bytes er1400.vhd preloads.
+    for n in 0 to 49 loop
+      nvr_read(n, got);
+      b := unsigned(got(7 downto 0));
+      bytes(n) := to_integer(b);
+      c := rotate_left(c, 1) xor b;
+    end loop;
+    nvr_read(50, got);
+    if unsigned(got(7 downto 0)) /= c then
+      report "NVR checksum: read " & to_hstring(got) & ", computed " &
+             to_hstring(c) severity error;
+      errors := errors + 1;
+    else
+      report "NVR checksum OK = " & to_hstring(c);
+    end if;
+    for n in 0 to 38 loop
+      if bytes(n) /= 16#80# then
+        report "NVR byte " & integer'image(n) & " /= 80h" severity error;
+        errors := errors + 1;
+      end if;
+    end loop;
+    if bytes(42) /= 16#00# or bytes(44) /= 16#70# or bytes(45) /= 16#20# or
+       bytes(48) /= 16#80# or bytes(49) /= 16#80# then
+      report "NVR SET-UP bytes wrong: 21A5=" & integer'image(bytes(42)) &
+             " 21A7=" & integer'image(bytes(44)) & " 21A8=" & integer'image(bytes(45)) &
+             " 21AB=" & integer'image(bytes(48)) & " 21AC=" & integer'image(bytes(49))
+             severity error;
+      errors := errors + 1;
+    end if;
 
     for i in ADDRS'range loop
       nvr_write(ADDRS(i), pattern(ADDRS(i)));
