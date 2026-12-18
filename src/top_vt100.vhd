@@ -229,7 +229,11 @@ begin
    display(7) <= debug(3 downto 0);
 
    --led <= ( dot_clock, clk100, clk_24_07, clk_24_88, btnc , debug(24), debug(25), debug(26), debug(27) , others => '0');
-   led <= ( btnc , debug(24), debug(25), debug(26), debug(27) , others => '0');
+   -- LED 3-0: bring-up flags from vt100, sticky until reset. LED0 = RAM test
+   -- failed (CPU stuck at 00A5h), LED1 = ROM checksum failed (005Bh), LED2 =
+   -- CPU memory write while DMA ENA, LED3 = CPU I/O strobe while DMA ENA.
+   led <= ( btnc , debug(24), debug(25), debug(26), debug(27) , '0',
+            debug(31), debug(30), debug(29), debug(28) );
    ------------------
    process(dot_clock)
 	   variable counter: std_ulogic_vector(15 downto 0) := (others => '0');

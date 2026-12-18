@@ -57,7 +57,17 @@ module i8xxx(
     reg            f1_core,f2_core;
 
     assign         rdyin = 1'b1;
-    assign         hlda_o = hlda;
+    wire           bus_idle;
+    reg            hlda_ext = 1'b0;
+    // HLDA as the rest of the VT100 sees it (BV4 clocks DMA ENA from it on
+    // LBA4, and DMA ENA hands the address bus to the video DMA). The 8080
+    // raises HLDA while a read strobe is still active (T3 of a read) and on
+    // the tick that ends WR, and i8228 keeps MEMW/IOW low for D_DELAY more
+    // clocks after that. So HLDA goes out only once i8228 reports the bus
+    // idle; it still falls with the CPU's HLDA.
+    always @(posedge clk_i)
+        hlda_ext <= hlda & (hlda_ext | bus_idle);
+    assign         hlda_o = hlda & hlda_ext;
     assign         dbin_o = dbin;
     assign         n_stsb_o = n_stsb;
     assign         reset_o = reset_int;
@@ -120,7 +130,8 @@ i8228 I8228_INST(
     .n_memw_o(n_memw_o),
     .n_ior_o(n_ior_o),
     .n_iow_o(n_iow_o),
-    .n_inta_o(n_inta_o)
+    .n_inta_o(n_inta_o),
+    .idle_o(bus_idle)
     );
 
   pulse_n_sig DELAY_SIG_INST(

@@ -138,6 +138,12 @@ module i8228_tb;
       $display("    memr=%b memw=%b ior=%b iow=%b inta=%b dbin=%b hlda=%b hold=%b a_q=%h", n_memr, n_memw, n_ior, n_iow, n_inta, dbin, hlda, hold, a_q);
     end
     if ((!n_memr || !n_ior || !n_inta) && !dbin && !dbin_q) err("read strobe outside DBIN");
+    // HLDA lets BV4 hand the address bus to the DMA (DMA ENA, clocked by
+    // LBA4), so no bus strobe may still be active once HLDA is high.
+    if (hlda && any_strobe) begin
+      err("bus strobe active while HLDA is high");
+      if (errors < 20) $display("    memr=%b memw=%b ior=%b iow=%b inta=%b", n_memr, n_memw, n_ior, n_iow, n_inta);
+    end
     // write data stable: one clock before the strobe falls, and while it is low
     if (wr_strobe && d_o !== d_q) err("write data changed under a write strobe");
     // after a write strobe rises, data must still equal what it was

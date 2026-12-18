@@ -125,6 +125,8 @@ architecture rtl of vt100 is
   signal debug_bv5: std_ulogic_vector(31 downto 0);
   signal debug_bv6: std_ulogic_vector(31 downto 0);
   signal J9_COMP: std_ulogic_vector(3 downto 0);
+  -- bring-up flags (sticky until reset), shown on LED 0-3
+  signal post_ram_fail, post_rom_fail, dma_mem_wr, dma_io_strobe: std_ulogic := '0';
 
 begin
 
@@ -334,7 +336,43 @@ begin
    --debug_o(31 downto 16)<= A0_H;
    --debug_o(15 downto 0) <= debug_bv5(15 downto 0);
    --debug_o(31 downto 16) <= debug_bv6(15 downto 0);
-   debug_o <= debug_bv6;
+   debug_o(27 downto 0) <= debug_bv6(27 downto 0);
+   debug_o(28) <= post_ram_fail;
+   debug_o(29) <= post_rom_fail;
+   debug_o(30) <= dma_mem_wr;
+   debug_o(31) <= dma_io_strobe;
+
+   -- Bring-up flags, sticky until reset, sampled on clk100 like the RAM:
+   --   post_ram_fail: CPU reads from 00A5h, the loop the power-up RAM test
+   --                  (0067h-00B8h) hangs in when a byte of 2000h-2BFFh reads
+   --                  back wrong. The screen then keeps the test pattern.
+   --   post_rom_fail: CPU reads from 005Bh, the ROM checksum hang.
+   --   dma_mem_wr:    MEM WR L low while DMA ENA has switched A0_H to the
+   --                  video address, so the write lands in screen RAM.
+   --   dma_io_strobe: IO WR L or IO RD L low while DMA ENA is on, so the I/O
+   --                  decode sees the video address.
+   post_flags_proc: process(clk100_i)
+   begin
+     if rising_edge(clk100_i) then
+       if BV6_RESET_H = '1' then
+         post_ram_fail <= '0';
+         post_rom_fail <= '0';
+         dma_mem_wr    <= '0';
+         dma_io_strobe <= '0';
+       else
+         if BV4_DMA_ENA_L = '1' and BV6_MEM_RD_L = '0' then
+           if AC0_H = x"00A5" then post_ram_fail <= '1'; end if;
+           if AC0_H = x"005B" then post_rom_fail <= '1'; end if;
+         end if;
+         if BV4_DMA_ENA_L = '0' and BV6_MEM_WR_L = '0' then
+           dma_mem_wr <= '1';
+         end if;
+         if BV4_DMA_ENA_L = '0' and (BV6_IO_WR_L = '0' or BV6_IO_RD_L = '0') then
+           dma_io_strobe <= '1';
+         end if;
+       end if;
+     end if;
+   end process post_flags_proc;
    
    -- debug_o <= AV0_H & AC0_H;
    videor_o <= J9_COMP;
