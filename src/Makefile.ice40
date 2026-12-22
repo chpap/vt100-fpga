@@ -73,9 +73,9 @@ VHDL_SOURCES = $(DC0112_SOURCES) TR1602.vhd i8251a.vhd utils_pkg.vhd \
                kb_uart.vhd er1400.vhd ice40/fontrom_sync.vhd bootrom.vhd 74ls273.vhd \
                debounce.vhd ps2_keyboard.vhd ps2_to_vt100.vhd \
                BV2.vhd BV3.vhd BV4.vhd BV5.vhd BV6.vhd AVO.vhd vt100.vhd \
-               scan_doubler.vhd ice40/bufgmux_ice40.vhd ice40/top_vt100_ice40.vhd
+               scan_doubler.vhd ice40/bufgmux_ice40.vhd ice40/avo_sram.vhd ice40/top_vt100_ice40.vhd
 VERILOG_SOURCES = vm80a/i8xxx.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv \
-                  ice40/clocks_ice40.v
+                  ice40/clocks_ice40.v ice40/sram_pads.v
 ROMS = ../roms/vt100.rom.hex ../roms/character_rom.hex
 
 # synth_ice40 runs in two halves: the iCE40 flip-flops have no asynchronous

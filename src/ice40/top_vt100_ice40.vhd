@@ -66,7 +66,14 @@ entity top_vt100_ice40 is
     vga_vs   : out std_logic;
     -- inputs: kb_uart only listens
     ps2_clk  : in    std_logic;
-    ps2_data : in    std_logic
+    ps2_data : in    std_logic;
+    -- external SRAM: the AVO's RAM (avo_sram.vhd). sram_d = SD15-SD8 &
+    -- SD3-SD0; SD4-SD7 are not used (bottom PLL).
+    sram_a    : out   std_logic_vector(17 downto 0);
+    sram_d    : inout std_logic_vector(11 downto 0);
+    sram_cs_n : out   std_logic;
+    sram_oe_n : out   std_logic;
+    sram_we_n : out   std_logic
   );
 end entity;
 
@@ -84,6 +91,23 @@ architecture rtl of top_vt100_ice40 is
       locked_o : out std_logic
     );
   end component;
+
+  component sram_pads is
+    port (
+      sd_io : inout std_logic_vector(11 downto 0);
+      dq_i  : in    std_logic_vector(11 downto 0);
+      oe_i  : in    std_logic;
+      dq_o  : out   std_logic_vector(11 downto 0)
+    );
+  end component;
+
+  signal avo_a   : std_logic_vector(11 downto 0);
+  signal avo_d   : std_logic_vector(7 downto 0);
+  signal avo_scr : std_logic_vector(7 downto 0);
+  signal avo_att : std_logic_vector(3 downto 0);
+  signal avo_scr_we, avo_att_we : std_logic;
+  signal sram_dq_out, sram_dq_in : std_logic_vector(11 downto 0);
+  signal sram_dq_oe : std_logic;
 
   signal clk96, clk48, clk24, clk16, clk25 : std_logic;
   signal locked   : std_logic;
@@ -112,7 +136,7 @@ begin
   n_reset <= but1_n and locked;
 
   vt100_inst: vt100
-    generic map (SYS_CLK_HZ => SYS_CLK_HZ)
+    generic map (SYS_CLK_HZ => SYS_CLK_HZ, AVO_EXT_RAM => true)
     port map (
       clk100_i   => clk25,   -- system clock (clk_i)
       clk24_88_i => clk25,   -- i8224 clock
@@ -134,7 +158,40 @@ begin
       kbd_leds_o => kbd_leds,
       ps2_clk    => ps2_clk,
       ps2_data   => ps2_data,
+      avo_a_o      => avo_a,
+      avo_d_o      => avo_d,
+      avo_scr_we_o => avo_scr_we,
+      avo_att_we_o => avo_att_we,
+      avo_scr_i    => avo_scr,
+      avo_att_i    => avo_att,
       debug_o    => open
+    );
+
+  -- AVO RAM in the external SRAM
+  avo_sram_inst: entity work.avo_sram
+    port map (
+      clk_i      => clk25,
+      a_i        => avo_a,
+      d_i        => avo_d,
+      scr_we_i   => avo_scr_we,
+      att_we_i   => avo_att_we,
+      scr_o      => avo_scr,
+      att_o      => avo_att,
+      sram_a_o   => sram_a,
+      sram_dq_o  => sram_dq_out,
+      sram_dq_i  => sram_dq_in,
+      sram_dq_oe => sram_dq_oe,
+      sram_cs_n  => sram_cs_n,
+      sram_oe_n  => sram_oe_n,
+      sram_we_n  => sram_we_n
+    );
+
+  sram_pads_inst: sram_pads
+    port map (
+      sd_io => sram_d,
+      dq_i  => sram_dq_out,
+      oe_i  => sram_dq_oe,
+      dq_o  => sram_dq_in
     );
 
   -- kb_uart: LEDs = line_act & local & l1 & l2 & l3 & l4. They come from the

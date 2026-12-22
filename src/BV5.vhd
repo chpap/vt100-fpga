@@ -92,7 +92,10 @@ use ieee.std_logic_unsigned.all;
 use work.dc0112_pkg.all;
 
 entity BV5 is
-
+   -- true: a character ROM is plugged into the alternate socket (E9). A plain
+   -- VT100 leaves it empty; characters of the alternate set (ESC ( 1, ESC ( 2,
+   -- only with the AVO) are then solid blocks (TM 4.6.7).
+   generic( ALT_CHAR_ROM : boolean := false );
    port( clk_i : in std_ulogic;
       A0_H_o    : out std_ulogic_vector(15 downto 0);
       DO_0_i    : in std_ulogic_vector(7 downto 0);
@@ -202,6 +205,7 @@ begin
       data_o => char_gen_data_norm
    );
 
+   ALT_ROM_SOCKET: if ALT_CHAR_ROM generate
    FONTROM_ALT_INST: fontrom 
    generic map(
 	   DATAWIDTH => 11,
@@ -212,6 +216,10 @@ begin
       clk => clk_i,
       data_o => char_gen_data_alt
    );
+   end generate;
+   ALT_ROM_EMPTY: if not ALT_CHAR_ROM generate
+      char_gen_data_alt <= (others => '1');
+   end generate;
 ----------- fontrom selection
    char_gen_data <= char_gen_data_norm when BV1_ALT_CHAR_SEL_L_i = '1' else char_gen_data_alt;
 ---- VSR

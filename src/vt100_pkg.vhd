@@ -229,6 +229,7 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       DEBUG: out  std_ulogic_vector(31 downto 0));
    end component;
    component BV5 is
+   generic( ALT_CHAR_ROM : boolean := false );
    port( clk_i : in std_ulogic;
       A0_H_o    : out std_ulogic_vector(15 downto 0);
       DO_0_i    : in std_ulogic_vector(7 downto 0);
@@ -293,10 +294,13 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       DEBUG: out std_ulogic_vector(31 downto 0));
    end component;
    component AVO is
+   generic( EXT_RAM : boolean := false );
    port( clk_i : in std_ulogic;
       clk24_i   : in  std_ulogic;
       A0_H_i    : in std_ulogic_vector(15 downto 0);
+      DO_0_i    : in std_ulogic_vector(7 downto 0);
       DB_0_o    : out std_ulogic_vector(7 downto 0);
+      DB_EN_L_o : out std_ulogic;
       LBA_i     : in std_ulogic_vector(7 downto 0);
       BV4_WRITE_LB_L_i : in std_ulogic;
       BV4_HOLD_REQ_H_i : in std_ulogic;
@@ -316,6 +320,12 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       AVO_SW_E19_2_i: in std_ulogic;
       AVO_SW_E19_3_i: in std_ulogic;
       AVO_SW_E19_8_i: in std_ulogic;
+      RAM_A_o      : out std_ulogic_vector(11 downto 0);
+      RAM_D_o      : out std_ulogic_vector(7 downto 0);
+      RAM_SCR_WE_o : out std_ulogic;
+      RAM_ATT_WE_o : out std_ulogic;
+      RAM_SCR_i    : in std_ulogic_vector(7 downto 0) := (others => '1');
+      RAM_ATT_i    : in std_ulogic_vector(3 downto 0) := (others => '1');
       DEBUG: out  std_ulogic_vector(31 downto 0));
    end component;
 

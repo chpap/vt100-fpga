@@ -94,7 +94,7 @@ BITSTREAM = $(BUILD_DIR)/$(PROJECT).bit
 FILENAME_V =$(BUILD_DIR)/$(PROJECT).v
 
 
-.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
+.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video avo nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
 all: $(BITSTREAM)
 
 # 1. Σύνθεση (VHDL -> JSON) μέσω GHDL plugin
@@ -291,6 +291,22 @@ bv5_video:
 	  echo "== BV5 video: 132col $$c  base-reverse $$b  reverse-field $$r  blink $$k"; \
 	  $(GHDL_CMD) -r $(GHDL_FLAGS) bv5_video_tb -gCOLS132=$$c -gBASE_REV=$$b -gRFIELD=$$r -gBLINK=$$k \
 	    --ieee-asserts=disable || exit 1; \
+	done
+
+# Self-checking AVO test (tb/avo_tb.vhd): BV2 + AVO + BV4 + BV5; RAM test and
+# a 24-line screen with attributes on every character. Each entry: 132-column
+# flag, external SRAM flag (0: block RAM, 1: ice40/avo_sram.vhd). About a
+# minute each.
+AVO_SOURCES = utils_pkg.vhd vt100_pkg.vhd xilinx_block_ram_pkg.vhd xilinx_block_ram.vhd sram.vhd \
+              fontrom.vhd bootrom.vhd er1400.vhd BV2.vhd BV4.vhd BV5.vhd AVO.vhd ice40/avo_sram.vhd
+AVO_MODES = 1,0 1,1 0,0 0,1
+avo:
+	$(GHDL_CMD) -a $(GHDL_FLAGS) $(SIM_MODELS) $(DC0112_SOURCES) $(AVO_SOURCES) tb/avo_tb.vhd
+	$(GHDL_CMD) -e $(GHDL_FLAGS) avo_tb
+	@for m in $(AVO_MODES); do \
+	  c=$$(echo $$m | cut -d, -f1); e=$$(echo $$m | cut -d, -f2); \
+	  echo "== AVO: 132col $$c  external SRAM $$e"; \
+	  $(GHDL_CMD) -r $(GHDL_FLAGS) avo_tb -gCOLS132=$$c -gEXT=$$e --ieee-asserts=disable || exit 1; \
 	done
 
 # Self-checking scan doubler test (tb/scan_doubler_tb.vhd), driven by the

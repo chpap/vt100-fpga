@@ -41,10 +41,10 @@
 //   CPU_CLOCK=25, VCO 800 MHz: clk25_o = 25 MHz, CPU 2.778 MHz and baud
 //     rates 0.47 % fast.
 //
-// The bottom PLL takes over the IO tiles of pins M9, R9, K9 and P9, which
-// are SRAM data lines SD4-SD7: with both PLLs in use the external SRAM
-// cannot be used. The design does not need it (everything fits in block
-// RAM).
+// The bottom PLL sends its outputs through the input paths of pins R9 and K9
+// (IO tiles X16/Y0 and X17/Y0), which are SRAM data lines SD5 and SD6: they
+// cannot be read. The external SRAM is used without SD4-SD7, the four lines
+// in those two tiles (avo_sram.vhd).
 module clocks_ice40 (
     input  clk100_i,
     output clk96_o,
