@@ -15,8 +15,10 @@ set_io led2 R16
 
 # Serial port (3.3 V logic). Pins the iCE40-IO passes through; the same
 # GPIO1 pins are used by other iCE40HX8K-EVB projects for a USB serial cable.
-set_io -pullup yes uart_rxd E4   # GPIO1.5 (PIO3_00) input, from the host's TXD
-set_io uart_txd B2               # GPIO1.7 (PIO3_01) output, to the host's RXD
+#set_io -pullup yes uart_rxd E4   # GPIO1.5 (PIO3_00) input, from the host's TXD
+#set_io uart_txd B2               # GPIO1.7 (PIO3_01) output, to the host's RXD
+set_io -pullup yes uart_rxd D2   # GPIO1.5 (PIO3_00) input, from the host's TXD
+set_io uart_txd G5               # GPIO1.7 (PIO3_01) output, to the host's RXD
 
 # iCE40-IO VGA: per colour, 1 = 470 ohm (MSB), 2 = 1k, 3 = 1.8k (LSB)
 set_io vga_r[2] E3     # GPIO1.27 VGA_RED1
