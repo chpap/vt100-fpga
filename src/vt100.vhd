@@ -22,6 +22,9 @@ architecture rtl of vt100 is
   signal n_vid_wr: std_ulogic := '1';
   signal DO_0 :std_ulogic_vector(7 downto 0);
   signal DB_0: std_ulogic_vector(7 downto 0);
+  signal BV2_DB: std_ulogic_vector(7 downto 0);
+  signal AVO_DB: std_ulogic_vector(7 downto 0);
+  signal AVO_DB_EN_L: std_ulogic;
   signal DV_0: std_ulogic_vector(7 downto 0);
   signal A0_H :std_ulogic_vector(15 downto 0);
   signal AC0_H :std_ulogic_vector(15 downto 0);
@@ -132,7 +135,7 @@ begin
       clk_i => clk100_i,
       clk24_i => clk24_88_i,
       DO_0_i  => DO_0,
-      DB_0_o  => DB_0,
+      DB_0_o  => BV2_DB,
       A0_H_i  => A0_H,
       LBA_i => LBA,
       BV6_RESET_L_i => BV6_RESET_L  ,
@@ -293,11 +296,13 @@ begin
       btn1_i => btnu_i,
       DEBUG => debug_bv6
      );
-    AVO_INST: AVO port map( 
+    AVO_INST: AVO generic map(EXT_RAM => AVO_EXT_RAM) port map( 
       clk_i => clk100_i,
       clk24_i => clk24_88_i,
       A0_H_i => A0_H,
-      DB_0_o => open,
+      DO_0_i => DO_0,
+      DB_0_o => AVO_DB,
+      DB_EN_L_o => AVO_DB_EN_L,
       LBA_i => LBA,
       BV4_WRITE_LB_L_i => BV4_WRITE_LB_L,
       BV4_HOLD_REQ_H_i => BV4_HOLD_REQ_H,
@@ -317,12 +322,20 @@ begin
       AVO_SW_E19_2_i => '0',
       AVO_SW_E19_3_i => '0',
       AVO_SW_E19_8_i => '0',
+      RAM_A_o => avo_a_o,
+      RAM_D_o => avo_d_o,
+      RAM_SCR_WE_o => avo_scr_we_o,
+      RAM_ATT_WE_o => avo_att_we_o,
+      RAM_SCR_i => avo_scr_i,
+      RAM_ATT_i => avo_att_i,
       DEBUG => open
     );
    BV6_RESET_L <= not BV6_RESET_H;
    ------ ADDRESS MUX
    A0_H <= AV0_H when BV4_DMA_ENA_L = '0' else AC0_H;
    ------DATA MUX
+   -- memory read data, for the CPU and for DMA: AVO RAM or BV2
+   DB_0 <= AVO_DB when AVO_DB_EN_L = '0' else BV2_DB;
    -- DV_0 <= DB_0 when BV6_HLDA_H = '1'  else (others=>'1');
    --------------------------------
    led_o(0) <= not BV4_CHAR_CLK_H;

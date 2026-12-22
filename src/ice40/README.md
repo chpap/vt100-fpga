@@ -5,8 +5,8 @@ with the Olimex iCE40-IO board for VGA and the PS/2 keyboard. It uses the
 same VHDL and Verilog as the Nexys A7 build; the files in this directory
 replace the Xilinx-only parts.
 
-The design fits in the FPGA's block RAM, so the board's external SRAM is
-not used.
+The FPGA's block RAM holds everything except the RAM of the Advanced Video
+Option (AVO), which is in the board's external SRAM.
 
 ## Tools
 
@@ -83,8 +83,14 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
     other (VIDEO_CLOCK=96 with CPU_CLOCK=25: clk48 / clk25 = 77 / 40) some
     of those crossings fail on some characters of some frames, which shows
     as flicker. 96 with 24, or 100 with 25, keeps them locked.
-  * The bottom PLL uses the IO tiles of SRAM data pins SD4-SD7, which is why
-    the SRAM cannot be used with both PLLs.
+  * The bottom PLL's outputs go through the input paths of pins R9 and K9
+    (SRAM data lines SD5 and SD6), so those two cannot be read.
+* AVO RAM (`avo_sram.vhd`, `sram_pads.v`): the 1K x 8 screen RAM and 4K x 4
+  attribute RAM are in the external SRAM, on SD0-SD3 and SD8-SD15. SD4-SD7
+  are not used. The controller runs on the system clock and reads both RAMs
+  in turn. If the SRAM does not work, the firmware's power-up test fails the
+  AVO and the terminal starts without it (no attributes, 14 lines in 132
+  columns).
 * `bufgmux_ice40.vhd`: the iCE40 has no clock multiplexer, so the 80/132
   column dot clock switch is a glitch-free mux in fabric.
 * `fontrom_sync.vhd`: iCE40 block RAM reads are synchronous, so the
@@ -98,8 +104,8 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
 
 ## Results (seeds 1-4 and the final build)
 
-* Logic: 5268 of 7680 cells (68 %), block RAM 31 of 32, both PLLs, all 8
-  global buffers.
+* Logic: 6073 of 7680 cells (79 %), block RAM 32 of 32, both PLLs, all 8
+  global buffers (seed 1, with the AVO).
 * Setup timing met on every clock: clk25 48-54 MHz (target 25), clk96
   107-132 MHz (target 96.25), clk48 157-187 MHz (target 48.1); DC011's
   internal clocks are checked against 25 MHz.

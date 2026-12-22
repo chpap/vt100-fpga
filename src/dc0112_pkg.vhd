@@ -387,7 +387,8 @@ package dc0112_pkg is
     );
   end component;
   component vt100 is
-    generic(SYS_CLK_HZ: positive := 100_000_000);  -- frequency of clk100_i
+    generic(SYS_CLK_HZ: positive := 100_000_000;  -- frequency of clk100_i
+            AVO_EXT_RAM: boolean := false);
     port(clk24_88_i: in std_logic;
      clk24_07_i: in std_logic;
      clk16_05_i: in std_logic; -- 80-column dot clock, 2/3 of clk24_07_i
@@ -408,6 +409,12 @@ package dc0112_pkg is
      kbd_leds_o: out  std_logic_vector(5 downto 0);
      ps2_clk: in    std_logic;
      ps2_data: in    std_logic;
+     avo_a_o: out std_logic_vector(11 downto 0);
+     avo_d_o: out std_logic_vector(7 downto 0);
+     avo_scr_we_o: out std_logic;
+     avo_att_we_o: out std_logic;
+     avo_scr_i: in std_logic_vector(7 downto 0) := (others => '1');
+     avo_att_i: in std_logic_vector(3 downto 0) := (others => '1');
      debug_o: out  std_logic_vector(31 downto 0)
     );
   end component;
@@ -641,7 +648,10 @@ entity vt100 is
 	     -- frequency of clk100_i, the system clock (100 MHz on the Nexys A7,
 	     -- 25 MHz on the iCE40HX8K-EVB). kb_uart times the PS/2 lines and the
 	     -- test button with it.
-	     SYS_CLK_HZ: positive := 100_000_000
+	     SYS_CLK_HZ: positive := 100_000_000;
+	     -- false: the AVO's screen and attribute RAM are block RAM.
+	     -- true: they are outside, on the avo_* ports.
+	     AVO_EXT_RAM: boolean := false
 	);
 	port(clk100_i: in std_logic;
 	     clk24_88_i: in std_logic;
@@ -663,6 +673,13 @@ entity vt100 is
              kbd_leds_o: out  std_logic_vector(5 downto 0);
              ps2_clk: in    std_logic;
              ps2_data: in    std_logic;
+             -- AVO RAM outside the design (AVO_EXT_RAM = true), see AVO.vhd
+	     avo_a_o: out std_logic_vector(11 downto 0);
+	     avo_d_o: out std_logic_vector(7 downto 0);
+	     avo_scr_we_o: out std_logic;
+	     avo_att_we_o: out std_logic;
+	     avo_scr_i: in std_logic_vector(7 downto 0) := (others => '1');
+	     avo_att_i: in std_logic_vector(3 downto 0) := (others => '1');
              debug_o: out  std_logic_vector(31 downto 0)
      );
 end entity;
