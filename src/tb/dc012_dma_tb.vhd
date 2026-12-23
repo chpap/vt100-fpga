@@ -139,6 +139,16 @@ begin
     variable hold_len : integer := NCH + 1 + 2 * WIDE;
   begin
     wait until falling_edge(vrst);
+    -- VERT RESET falls in the first scan of a line, whose DMA has started and
+    -- which has normal attributes (VERT RESET clears them). Skip its other
+    -- nine scans; the next blank starts a line with D WIDTH L / D HEIGHT L.
+    for i in 1 to 9 loop
+      wait until rising_edge(hbl) or rising_edge(hold_req);
+      if rising_edge(hold_req) then
+        report "HOLD REQ " & integer'image(i) & " scans after VERT RESET" severity error;
+        errors := errors + 1;
+      end if;
+    end loop;
     while rows < NROW loop
       wait until rising_edge(hbl) or rising_edge(hold_req);
       if rising_edge(hold_req) then

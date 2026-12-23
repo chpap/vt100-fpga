@@ -212,6 +212,21 @@ dc011_timing:
 	    -gHALF_LINES=$$h -gCOLS132=$$c -gEQ_LEN=$$e -gDW=$$w --ieee-asserts=disable || exit 1; \
 	done
 
+# Self-checking vertical position test (tb/dc011_vphase_tb.vhd): the picture
+# must start at the same scan whenever in a scan the mode was written. Each
+# entry: first write, second write (as above); every mode with two
+# delays, half a scan apart.
+DC011_VPHASE_MODES = 0,2 1,2 0,3 1,3 2,0 2,1
+DC011_VPHASE_DELAYS = 0 30000
+dc011_vphase:
+	$(GHDL_CMD) -a $(GHDL_FLAGS) $(SIM_MODELS) $(DC0112_SOURCES) tb/dc011_vphase_tb.vhd
+	$(GHDL_CMD) -e $(GHDL_FLAGS) dc011_vphase_tb
+	@for m in $(DC011_VPHASE_MODES); do for d in $(DC011_VPHASE_DELAYS); do \
+	  a=$$(echo $$m | cut -d, -f1); b=$$(echo $$m | cut -d, -f2); \
+	  $(GHDL_CMD) -r $(GHDL_FLAGS) dc011_vphase_tb -gMODE_A=$$a -gMODE_B=$$b -gDELAY=$$d \
+	    --ieee-asserts=disable || exit 1; \
+	done; done
+
 # DC011 dot clock switching test (tb/dc011_clkswitch_tb.vhd): no runt pulses
 # on the dot clock while switching between 80 and 132 columns.
 dc011_clkswitch:

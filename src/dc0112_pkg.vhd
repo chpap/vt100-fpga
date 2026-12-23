@@ -263,7 +263,8 @@ package dc0112_pkg is
        rst_i : in  std_ulogic; -- reset signal
        interlaced_i: in  std_ulogic;
        hertz60_i: in  std_ulogic;
-       n_vrst_o : out  std_ulogic;
+       vrst_pos_o : out  std_ulogic;
+       vrst_win_o : out  std_ulogic;
        div_o : out std_ulogic_vector(9 downto 0)
   );
   end component;

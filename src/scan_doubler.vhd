@@ -48,10 +48,19 @@
 --     blanking starts 18 (132 col) or 30 (80 col) samples later and ends
 --     576 or 600 samples after it (measured in GHDL with dc011.vhd).
 --   * the output hsync runs from sample HS_START to HS_START+HS_LEN-1 of each
---     output line, inside the blanking in both modes: with the defaults,
---     front porch ~0.3 us, sync 3.8 us (VGA: 3.8 us), back porch ~1.5 us.
---   * the output vsync covers VS_LINES output lines, starting with the first
---     playback of the native line in which vdrive_i rose. VGA uses 2 lines.
+--     output line. With the defaults the 80 column text starts 5.75 us after
+--     the start of the sync and is 24 us wide, which puts it in the middle of
+--     the 640x480 picture (5.7 us to 31.1 us); 132 column text is ~9 VGA
+--     pixels to the left of that.
+--     The VT100 unblanks 83 (137) columns, and the DC012 blanks one
+--     character after HORIZ BLANK H, so on a reverse screen the background
+--     reaches up to 60 samples into the line. The video is forced to black
+--     from the start of the line to the end of the output hsync.
+--   * the output vsync covers VS_LINES output lines, starting VS_DELAY native
+--     lines after the first playback of the native line in which vdrive_i
+--     rose. VGA uses 2 lines. The text starts 20 native lines after vdrive_i
+--     at 60 Hz; the delay leaves 36 VGA lines from the start of the sync to
+--     the text (640x480: 35), so all 480 lines are in the visible picture.
 -- Both output syncs are active low, like 640x480@60.
 -- ============================================================================
 library ieee;
@@ -62,9 +71,10 @@ entity scan_doubler is
   generic (
     WIDTH     : positive := 2;    -- bits per video sample
     ADDR_BITS : positive := 12;   -- samples per bank: 2**12 = 4096 >= 3060
-    HS_START  : natural  := 60;   -- output hsync start, in samples from hdrive rise
+    HS_START  : natural  := 25;   -- output hsync start, in samples from hdrive rise
     HS_LEN    : natural  := 370;  -- output hsync width, in output clocks (3.8 us)
     VS_LINES  : natural  := 2;    -- output vsync width, in output lines
+    VS_DELAY  : natural  := 2;    -- output vsync delay, in native lines
     -- false: sample the native signals on the falling edge of clk_s_i (the
     -- Nexys build, where the dot clocks come out of the MMCM aligned with
     -- clk_s_i). true: sample on the rising edge (the iCE40 build, where the
@@ -98,10 +108,10 @@ architecture rtl of scan_doubler is
   signal wr_bank          : std_ulogic := '0';
   signal wr_addr          : natural range 0 to MAX_ADDR := 0;
   signal vs_seen          : std_ulogic := '0';
+  signal vs_pipe          : std_ulogic_vector(0 to VS_DELAY) := (others => '0');
   -- handed to the read side once per native line; stable for a whole line
   signal done_bank        : std_ulogic := '0';
   signal done_last        : natural range 0 to MAX_ADDR := 0;  -- last address of the line
-  signal done_vs          : std_ulogic := '0';
   signal line_tog         : std_ulogic := '0';
 
   -- read side (clk_o_i)
@@ -154,7 +164,7 @@ begin
         -- new native line: hand the finished bank to the read side
         done_bank <= wr_bank;
         done_last <= wr_addr;
-        done_vs   <= vs_seen;
+        vs_pipe   <= vs_seen & vs_pipe(0 to VS_DELAY - 1);
         line_tog  <= not line_tog;
         wr_bank   <= not wr_bank;
         wr_addr   <= 0;
@@ -186,7 +196,7 @@ begin
         rd_active <= '1';
         second    <= '0';
         start     := true;
-        if done_vs = '1' then
+        if vs_pipe(VS_DELAY) = '1' then
           vc := VS_LINES;
         end if;
       elsif rd_active = '1' then
@@ -214,7 +224,11 @@ begin
 
       -- one clock of RAM latency; the syncs are delayed to match
       q     <= mem(to_integer(unsigned'(rd_bank & to_unsigned(rd_addr, ADDR_BITS))));
-      act_d <= rd_active;
+      if rd_active = '1' and rd_addr >= HS_START + HS_LEN then
+        act_d <= '1';
+      else
+        act_d <= '0';
+      end if;
       if rd_active = '1' and rd_addr >= HS_START and rd_addr < HS_START + HS_LEN then
         hs_d <= '1';
       else

@@ -6,8 +6,8 @@
 -- scan doubler's output is checked against the native input:
 --   * output hsync period = half a native line (3060 output clocks)
 --   * output hsync low for HS_LEN output clocks, with black video under it
---   * every output line is a copy of the native line before it, sample for
---     sample, and each native line is shown exactly twice
+--   * every output line, from the end of its hsync on, is a copy of the native
+--     line before it, sample for sample, and each native line is shown exactly twice
 --   * output lines per field = 2 x native lines (FIELD_LINES, or
 --     FIELD_LINES +- 1 in interlaced modes, where the fields alternate)
 --   * the output vsync is low for VS_LINES output lines
@@ -38,7 +38,7 @@ end entity;
 
 architecture sim of scan_doubler_tb is
   constant T24      : time    := 40 ns;        -- 800 MHz / 32, as on the Nexys
-  constant HS_START : natural := 60;
+  constant HS_START : natural := 25;
   constant HS_LEN   : natural := 370;
   constant VS_LINES : natural := 2;
   constant T_OLINE  : time    := 765 * T24;    -- half a native line
@@ -202,7 +202,8 @@ begin
           err("hsync width " & integer'image(hs_w) & ", expected " & integer'image(HS_LEN));
         end if;
         if j < len then
-          if vid_o /= rec(src)(j) then
+          -- the doubler blanks the tail of the background under the hsync
+          if n_hs = '1' and vid_o /= rec(src)(j) then
             err("pixel " & integer'image(j) & " of native line " & integer'image(n_in - 1)
                 & " is " & to_string(vid_o) & ", expected " & to_string(rec(src)(j)));
           end if;

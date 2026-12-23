@@ -53,7 +53,8 @@ architecture behaviour of dc011 is
   signal vsr_ld_tmp_l: std_ulogic := '0';
   signal vsr_ld_tmp_h: std_ulogic := '0';
   signal n_vrst: std_ulogic := '1';
-  signal n_vrst_dec: std_ulogic;
+  signal vrst_pos, vrst_win: std_ulogic;
+  signal vrst_pos_r: std_ulogic := '0';
   signal dot_clock: std_ulogic := '0';
   signal char_clk: std_ulogic := '0';
   signal write_lb: std_ulogic;
@@ -152,7 +153,8 @@ begin
         hertz60_i => hertz60,
         div_o => vcdiv_out,
         rst_i => reset_count,
-        n_vrst_o => n_vrst_dec
+        vrst_pos_o => vrst_pos,
+        vrst_win_o => vrst_win
     );
     -- VERT RESET is a decode of the horizontal and vertical ripple counters
     -- (ver_counter), so it can glitch while they settle. Like HORIZ BLANK
@@ -162,8 +164,14 @@ begin
     begin
       if reset_count = '1' then
         n_vrst <= '1';
+        vrst_pos_r <= '0';
       elsif rising_edge(dot_clock_s) then
-        n_vrst <= n_vrst_dec;
+        vrst_pos_r <= vrst_pos;
+        if vrst_pos = '0' then
+          n_vrst <= '1';
+        elsif vrst_pos_r = '0' and vrst_win = '1' then
+          n_vrst <= '0';
+        end if;
       end if;
     end process vrst_reg_proc;
     htiming_inst: htiming
