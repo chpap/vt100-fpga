@@ -27,6 +27,7 @@ architecture rtl of dot_counter is
     signal char_clk_delayed: std_ulogic_vector(1 downto 0) := "00";
     signal maxcount: integer range 1 to 10 := 10;
     signal write_lb: std_ulogic := '0';
+    signal char_clk: std_ulogic := '1';
 begin
     maxcount <= 10 when mode80_i = '1' else 9;
     process(dot_clk_s_i,rst_i) begin
@@ -80,7 +81,30 @@ begin
     end process;
     write_lb_o <= write_lb;
     clk80_half_o <= counter(0);
-    char_clk_o <= not counter_prev(0)(3) when mode80_i = '1'  else
-    not (counter_prev(1)(3) or (and counter_prev(1)(2 downto 0)));
-    
+    -- CHAR CLK is used as a clock (horizontal counter, BV5 latches), so it must
+    -- come straight from a flip-flop. In 132 columns it used to be decoded from
+    -- counter_prev(1) = 7 or 8 in logic. All four bits change between 7 and 8,
+    -- so the output could spike high for a moment: an extra CHAR CLK edge in
+    -- each character, which makes the horizontal counter run fast and loses both
+    -- the VGA and the composite sync. In 80 columns it was a single counter
+    -- bit, which cannot glitch. The decode is now registered, from one dot
+    -- earlier, so the edges are on the same dots as before:
+    -- low while counter_prev(0) is 8..9 (80 col) or counter_prev(1) is 7..8
+    -- (132 col).
+    char_clk_proc: process(dot_clk_i, rst_i) begin
+       if rst_i = '1' then
+          char_clk <= '1';
+       elsif rising_edge(dot_clk_i) then
+          -- after this edge counter is counter_prev(0), and counter_prev(0)
+          -- is counter_prev(1)
+          if (mode80_i = '1' and unsigned(counter) >= 8) or
+             (mode80_i = '0' and (unsigned(counter_prev(0)) = 7 or unsigned(counter_prev(0)) = 8)) then
+             char_clk <= '0';
+          else
+             char_clk <= '1';
+          end if;
+       end if;
+    end process;
+    char_clk_o <= char_clk;
+
 end architecture rtl;
