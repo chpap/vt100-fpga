@@ -17,7 +17,6 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.dc0112_pkg.all;
 
-
 entity htiming is
   port (
     clk_i         : in  std_ulogic; -- input clock signal
@@ -77,7 +76,6 @@ begin
                    and div_in(5) and not div_in(6) and not div_in(7) and div_in(8))
               xor (div_in(1) and not div_in(2) and div_in(3) and not div_in(4)
                    and div_in(5) and not div_in(6) and not div_in(7) and div_in(8));
-
 
   end process process_hblank;
 

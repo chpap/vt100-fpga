@@ -18,7 +18,6 @@ use IEEE.NUMERIC_STD.ALL;
 use std.textio.all;
 use work.vt100_pkg.all;
 
-
 entity fontrom is
   GENERIC (
     DATAWIDTH    : positive := 11;
@@ -34,7 +33,6 @@ entity fontrom is
     data_o : out std_logic_vector(7 downto 0)
   );
 end fontrom;
-
 
 architecture syn of fontrom is
   -- component generics

@@ -17,7 +17,6 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.dc0112_pkg.all;
 
-
 architecture rtl of vtiming is
   signal vt     : vtiming_t;
   signal vblank : std_ulogic := '0';

@@ -19,9 +19,10 @@
 //     character of every line and every frame.
 //   VIDEO_CLOCK_96 (VIDEO_CLOCK=96, default), VCO 770 MHz: clk96 = 96.25 MHz,
 //     clk48 = 48.125 MHz, dot clocks 24.06 / 16.04 MHz (VT100: 24.07 /
-//     16.05). clk48 / clk25 = 77 / 40, so the system clock edges slide
+//     16.05). Use it with CPU_CLOCK=24, which is exactly clk48 / 2. With
+//     CPU_CLOCK=25, clk48 / clk25 = 77 / 40 and the system clock edges slide
 //     across the character clock from character to character, line to line
-//     and frame to frame.
+//     and frame to frame, which shows as flicker.
 //
 //   clk96_o   scan doubler playback clock (4 x clk24)
 //   clk48_o   scan doubler sample clock (2 x clk24), and the source of the

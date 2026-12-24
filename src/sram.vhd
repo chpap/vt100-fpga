@@ -16,7 +16,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use work.xilinx_block_ram_pkg.all;
 
-
 entity sram is
   GENERIC (
     DATAWIDTH : positive := 10
@@ -30,7 +29,6 @@ entity sram is
     data_o : out std_logic_vector(7 downto 0)
   );
 end sram;
-
 
 architecture syn of sram is
   -- component generics

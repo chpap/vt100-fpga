@@ -18,7 +18,6 @@ use ieee.numeric_std.all;
 use ieee.math_real.all;
 use work.dc0112_pkg.all;
 
-
 entity ver_counter is
   port (
     clock_2hf_i  : in  std_ulogic; -- input clock signal
@@ -32,7 +31,6 @@ entity ver_counter is
     div_o        : out std_ulogic_vector(9 downto 0)
   );
 end entity ver_counter;
-
 
 architecture rtl of ver_counter is
   signal div : std_ulogic_vector(9 downto 0) := (others => '0');
@@ -48,8 +46,9 @@ begin
     elsif rising_edge(clock_2hf_i) then
       -- Noninterlaced fields hold whole scans and all start at the same
       -- point of a scan (TM 4.6.2.9, 4.6.2.10): the counter may only wrap
-      -- at the end of a scan (hcdiv_i(8) = '1', delayed a few dots, so
-      -- stable at this edge). A mode write clears this counter but not
+      -- together with the horizontal counter, not in the middle of its
+      -- count (hcdiv_i(8) = '1' before the edge; it is delayed a few dots,
+      -- so it is stable here). A mode write clears this counter but not
       -- the horizontal one, at any point of a scan. The field length is
       -- even, so half of those writes used to leave the vertical timing
       -- half a scan off until the next one, with two VERT RESETs per field
@@ -66,11 +65,13 @@ begin
 
   div_o(9 downto 0) <= div;
   -- VERT RESET is 5.6 us long and starts with HORIZ DRIVE (TM Figure 4-6-9),
-  -- so it runs over the end of a scan, where this counter steps. vrst_pos_o
-  -- is that (mode independent) line position and vrst_win_o the vertical
-  -- reset window. dc011 makes one pulse, for the first line position that
-  -- begins inside the window. On odd fields the window opens in the middle
-  -- of a scan, and the pulse comes half a scan later (TM 4.6.2.10).
+  -- so it runs over the middle of the horizontal count (hcdiv_i(8) 0 -> 1),
+  -- where this counter steps; the wrap above is at the other step, half a
+  -- scan away. vrst_pos_o is that (mode independent) line position and
+  -- vrst_win_o the vertical reset window. dc011 makes one pulse, for the
+  -- first line position that begins inside the window. On odd fields the
+  -- window opens in the middle of a scan, and the pulse comes half a scan
+  -- later (TM 4.6.2.10).
   vrst_pos_o <= (nor hcdiv_i(6 downto 4)) and (hcdiv_i(7) xor hcdiv_i(8));
   vrst_win_o <= '1' when in_window(div, vt.vrst_first, vt.vrst_last) else '0';
 

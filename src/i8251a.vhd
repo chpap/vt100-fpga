@@ -183,7 +183,6 @@ begin
         end if;
       end if;
 
-
       -- Receiver events. Placed last so that a character arriving in
       -- the same cycle as a data read still sets RxRDY.
       if rx_pe_p = '1' then

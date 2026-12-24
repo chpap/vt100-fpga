@@ -55,7 +55,7 @@
 --     line than 80 column text and is 20 samples narrower, so its left edge was
 --     off the screen on some monitors. With cols132_i high the video is
 --     played SHIFT_132 samples later, which gives both the same center.
---     The VT100 unblanks 83 (137) columns, and the DC012 blanks one
+--   * the VT100 unblanks 83 (137) columns, and the DC012 blanks one
 --     character after HORIZ BLANK H, so on a reverse screen the background
 --     reaches up to 60 samples into the line. The video is forced to black
 --     from the start of the line to the end of the output hsync.

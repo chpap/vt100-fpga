@@ -274,7 +274,7 @@ begin
   begin
     if (ps2_key_down = '1' and ps2_en_i = '1')
        or (btn_key_down = '1' and counter(7 downto 1) = btn_key)
-       or (counter(7 downto 1) = x"7F") then
+       or (counter(7 downto 1) = "1111111") then
       n_counter_match <= '0';
     else
       n_counter_match <= '1';

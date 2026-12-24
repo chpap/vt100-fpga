@@ -83,7 +83,6 @@ entity BV3 is
   );
 end BV3;
 
-
 architecture rtl of BV3 is
   -- COM5016T-013 divisors for a 2.7648 MHz input, 16x output, indexed by
   -- the 4-bit rate code. Taken from MAME (com8116.cpp,

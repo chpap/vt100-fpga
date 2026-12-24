@@ -41,12 +41,12 @@ misses its target (try another `SEED`).
 The EVB has no USB programmer on board. Its PGM connector goes to the SPI
 flash, which the FPGA loads at power-up.
 
-* Olimexino-32U4 as in the Olimex examples:
-  `./build_ice40.sh prog ICEPROG=iceprogduino` (iceprogduino is in Olimex's
-  iCE40HX8K-EVB repository, not in the OSS CAD Suite).
-* An FTDI FT2232H/FT232H cable wired to PGM: `./build_ice40.sh prog`
-  (iceprog). `prog_sram` loads the FPGA only (`iceprog -S`), if your cable
-  is wired for it.
+* Olimexino-32U4 as in the Olimex examples (the default):
+  `./build_ice40.sh prog`. It calls iceprogduino, which is in Olimex's
+  iCE40HX8K-EVB repository, not in the OSS CAD Suite.
+* An FTDI FT2232H/FT232H cable wired to PGM:
+  `./build_ice40.sh prog ICEPROG=iceprog`. `prog_sram ICEPROG=iceprog` loads
+  the FPGA only (`iceprog -S`), if your cable is wired for it.
 
 ## Connections
 
@@ -113,9 +113,15 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
   end at the same LUT: they are the transparent latches, which are LUT
   feedback loops on the iCE40, not real paths.
 
-## Not checked yet
+## On the board
 
-* It has not run on a board.
+It runs on the EVB with the iCE40-IO, with a good picture in 80 columns. Not
+confirmed on the board yet: the 132 column fixes for double-width letters
+(DC011 load pulse) and for the left margin (`SHIFT_132` in
+`scan_doubler.vhd`).
+
+Not checked by the tools:
+
 * nextpnr checks each clock on its own. Paths between DC011's internal
   clocks and the dot clocks are not checked for hold; the random freezes on
   the Nexys were this kind of path. If the picture or the CPU misbehaves,

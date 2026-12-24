@@ -45,7 +45,7 @@
 -- multiple of clk100 (/4, /6, x1/2, x1), the phase is fixed and the crossings
 -- are timed for real. The same change (PR 35) cured the iCE40's flicker.
 -- Cost: the video runs 3.85% fast (16.67 MHz dots, ~16.3 kHz lines, ~62 Hz
--- fields), as on the iCE40.
+-- fields), as on the iCE40 with VIDEO_CLOCK=100.
 -- If the PLL output frequency changes, update CLKIN1_PERIOD; the 2/3 ratio
 -- holds for any input that keeps the VCO in range.
 --
