@@ -20,6 +20,8 @@
 --     column 0, as in bv5_video_tb. DOT CLK runs at half rate on double-width
 --     and double-height lines, so that also checks that every dot is twice
 --     as wide.
+--   * on double-width and double-height lines the shift register load pulse
+--     stays clear of the DOT CLK rising edges on both sides
 --   * the DC012 video outputs follow the attribute table with the dot
 --     stretcher, and show the background after the last character.
 --
@@ -205,6 +207,22 @@ begin
     BV4_DOT_CLK_H_i => dot, BV4_VSR_LOAD_H_i => vsr, BV5_SERIAL_VIDEO_H_o => svid,
     BV4_HORIZ_BLK_H_i => hbl, BV4_VERT_RESET_H_i => vrst, BV5_RV_H_o => rv, BV5_DH_L_o => dh,
     BV5_DW_L_o => dw, BV5_TERM_L_o => term, DEBUG => open);
+
+  -- Double-width lines: the load pulse must not start or end near a DOT CLK
+  -- rising edge, or the bits of the shift register can load on different edges.
+  load_margin: process (dot, vsr)
+    alias dw_line is << signal .bv5_dwdh_tb.bv4_i.DC011_INT.double_width : std_ulogic >>;
+    constant MARGIN : time := 30 ns;
+    variable t_dot, t_vsr : time := 0 ns;
+  begin
+    if rising_edge(dot) then t_dot := now; end if;
+    if vsr'event then t_vsr := now; end if;
+    if dw_line = '1' and hbl = '0' and t_dot > 0 ns and t_vsr > 0 ns then
+      assert abs (t_dot - t_vsr) >= MARGIN
+        report "VSR LOAD changes " & time'image(abs (t_dot - t_vsr)) & " from a DOT CLK rising edge"
+        severity failure;
+    end if;
+  end process;
 
   -- AVO model: attributes of the character in the BV5 character latch
   avo: block

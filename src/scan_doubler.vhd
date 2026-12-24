@@ -50,8 +50,11 @@
 --   * the output hsync runs from sample HS_START to HS_START+HS_LEN-1 of each
 --     output line. With the defaults the 80 column text starts 5.75 us after
 --     the start of the sync and is 24 us wide, which puts it in the middle of
---     the 640x480 picture (5.7 us to 31.1 us); 132 column text is ~9 VGA
---     pixels to the left of that.
+--     the 640x480 picture (5.7 us to 31.1 us).
+--   * 132 column text starts 32 samples (8 VGA pixels) earlier in the native
+--     line than 80 column text and is 20 samples narrower, so its left edge was
+--     off the screen on some monitors. With cols132_i high the video is
+--     played SHIFT_132 samples later, which gives both the same center.
 --     The VT100 unblanks 83 (137) columns, and the DC012 blanks one
 --     character after HORIZ BLANK H, so on a reverse screen the background
 --     reaches up to 60 samples into the line. The video is forced to black
@@ -75,6 +78,7 @@ entity scan_doubler is
     HS_LEN    : natural  := 370;  -- output hsync width, in output clocks (3.8 us)
     VS_LINES  : natural  := 2;    -- output vsync width, in output lines
     VS_DELAY  : natural  := 2;    -- output vsync delay, in native lines
+    SHIFT_132 : natural  := 40;   -- 132 columns: video this many samples later
     -- false: sample the native signals on the falling edge of clk_s_i (the
     -- Nexys build, where the dot clocks come out of the MMCM aligned with
     -- clk_s_i). true: sample on the rising edge (the iCE40 build, where the
@@ -88,6 +92,7 @@ entity scan_doubler is
     video_i   : in  std_ulogic_vector(WIDTH - 1 downto 0);
     hdrive_i  : in  std_ulogic;   -- native horizontal drive, active high
     vdrive_i  : in  std_ulogic;   -- native vertical drive, active high
+    cols132_i : in  std_ulogic := '0';  -- 132-column mode
     video_o   : out std_ulogic_vector(WIDTH - 1 downto 0);
     n_hsync_o : out std_ulogic;
     n_vsync_o : out std_ulogic
@@ -118,6 +123,8 @@ architecture rtl of scan_doubler is
   signal tog_r            : std_ulogic_vector(2 downto 0) := (others => '0');
   signal rd_bank          : std_ulogic := '0';
   signal rd_addr          : natural range 0 to MAX_ADDR := 0;
+  signal vid_addr         : unsigned(ADDR_BITS - 1 downto 0) := (others => '0');
+  signal cols132_r        : std_ulogic_vector(1 downto 0) := "00";
   signal rd_last          : natural range 0 to MAX_ADDR := 0;
   signal rd_active        : std_ulogic := '0';
   signal second           : std_ulogic := '0';
@@ -212,6 +219,19 @@ begin
           rd_addr <= rd_addr + 1;
         end if;
       end if;
+      -- address of the video: rd_addr, or SHIFT_132 behind it. Below zero it
+      -- wraps to the top of the bank; that is under the output hsync, where
+      -- the video is black.
+      cols132_r <= cols132_r(0) & cols132_i;
+      if start then
+        if cols132_r(1) = '1' then
+          vid_addr <= to_unsigned((DEPTH - SHIFT_132) mod DEPTH, ADDR_BITS);
+        else
+          vid_addr <= (others => '0');
+        end if;
+      else
+        vid_addr <= vid_addr + 1;
+      end if;
       if start then
         if vc > 0 then
           vs_line <= '1';
@@ -223,7 +243,7 @@ begin
       vs_cnt <= vc;
 
       -- one clock of RAM latency; the syncs are delayed to match
-      q     <= mem(to_integer(unsigned'(rd_bank & to_unsigned(rd_addr, ADDR_BITS))));
+      q     <= mem(to_integer(unsigned'(rd_bank & vid_addr)));
       if rd_active = '1' and rd_addr >= HS_START + HS_LEN then
         act_d <= '1';
       else

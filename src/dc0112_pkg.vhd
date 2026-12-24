@@ -359,7 +359,8 @@ package dc0112_pkg is
      vdrive_o: out  std_ulogic;
      n_vblank_o : out  std_ulogic;
      comp_sync_o: out  std_ulogic;
-     addr_count_o: out  std_ulogic
+     addr_count_o: out  std_ulogic;
+     mode80_o: out  std_ulogic -- not a pin: 80-column mode, for the scan doubler
     );
   end component;
   component dc012 is
@@ -404,6 +405,7 @@ package dc0112_pkg is
      videob_o: out  std_logic_vector(3 downto 0);
      hsync_o: out  std_logic;
      vsync_o: out  std_logic;
+     cols132_o: out  std_logic; -- 132-column mode, for the scan doubler
      dot_clock_o: out  std_logic;
      led_o: out  std_logic_vector(7 downto 0);
      sw_i: in  std_logic_vector(15 downto 0);
@@ -607,7 +609,8 @@ port (
   vdrive_o: out  std_ulogic;
   n_vblank_o : out  std_ulogic;
   comp_sync_o : out  std_ulogic;
-  addr_count_o: out  std_ulogic
+  addr_count_o: out  std_ulogic;
+  mode80_o: out  std_ulogic -- not a pin: 80-column mode, for the scan doubler
 );
 end entity;
 ------------------------------------------------------------------------
@@ -668,6 +671,7 @@ entity vt100 is
 	     videob_o: out  std_logic_vector(3 downto 0);
 	     hsync_o: out  std_logic;
 	     vsync_o: out  std_logic;
+	     cols132_o: out  std_logic; -- 132-column mode, for the scan doubler
              dot_clock_o: out  std_logic;
 	     led_o: out  std_logic_vector(7 downto 0);
 	     sw_i: in std_logic_vector(15 downto 0);

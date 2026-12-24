@@ -84,6 +84,7 @@ architecture behaviour of dc011 is
 begin
     clk_in <= clk24_i;
     dot_clock_o <= dot_clock;
+    mode80_o <= mode80;
     char_clk_o <= char_clk;
     hold_req <= hold_req_i;
     hblank_o <= hblank;
@@ -340,7 +341,13 @@ begin
          input => ""&vsr_ld_single, 
          output(0) => vsr_ld_single_delayed
     );
-  vsr_ld_double <= char_clk_half and not char_clk_delayed;
+  -- Double-width lines: the shift register is clocked by the half-rate dot
+  -- clock, which rises as CHAR CLK rises. The load pulse is two single-width
+  -- dots long, from one dot before that edge to one dot after it. It used to
+  -- come one dot later, so the clock rose at both of its ends: some bits of the
+  -- shift register could load on one edge and the others on the next, and in
+  -- 132 columns on the iCE40 every character lost its right-hand dot.
+  vsr_ld_double <= char_clk_half and not char_clk;
   vsr_ld_o <= vsr_ld_single_delayed  when double_width = '0' else vsr_ld_double_delayed;
 
     delay_inst_double: delay

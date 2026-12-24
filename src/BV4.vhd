@@ -109,6 +109,7 @@ entity BV4 is
       BV4_VERT_DRIVE_L_o : out std_ulogic;
       BV4_EVEN_FIELD_L_o : out std_ulogic;
       BV4_VERT_FREQ_INT_L_o : out std_ulogic;
+      BV4_COLS80_H_o : out std_ulogic; -- not on the sheet: DC011 in 80 columns
       BV5_RV_H_i: in std_ulogic;
       BV4_SC_H_o : out std_ulogic_vector(3 downto 0);
       J9_COMP_o: out std_ulogic_vector(3 downto 0);
@@ -157,7 +158,8 @@ begin
      vdrive_o => BV4_VERT_DRIVE_H,
      n_vblank_o  => BV4_VERT_BLANK_L_o,
      comp_sync_o => BV4_COMP_SYNC_L_o,
-     addr_count_o => BV4_ADDR_CNT_H_o
+     addr_count_o => BV4_ADDR_CNT_H_o,
+     mode80_o => BV4_COLS80_H_o
     );
     
   DC012_INT: dc012 port map(
