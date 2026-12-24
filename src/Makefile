@@ -94,7 +94,7 @@ BITSTREAM = $(BUILD_DIR)/$(PROJECT).bit
 FILENAME_V =$(BUILD_DIR)/$(PROJECT).v
 
 
-.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video avo nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
+.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video bv5_dwdh avo nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
 all: $(BITSTREAM)
 
 # 1. Σύνθεση (VHDL -> JSON) μέσω GHDL plugin
@@ -305,6 +305,20 @@ bv5_video:
 	  r=$$(echo $$m | cut -d, -f3); k=$$(echo $$m | cut -d, -f4); \
 	  echo "== BV5 video: 132col $$c  base-reverse $$b  reverse-field $$r  blink $$k"; \
 	  $(GHDL_CMD) -r $(GHDL_FLAGS) bv5_video_tb -gCOLS132=$$c -gBASE_REV=$$b -gRFIELD=$$r -gBLINK=$$k \
+	    --ieee-asserts=disable || exit 1; \
+	done
+
+# Self-checking double-width/height test (tb/bv5_dwdh_tb.vhd): as bv5_video,
+# with every transition between normal, double-width and double-height lines.
+# Each entry: 132-column flag, lines that end early, delay of the mode writes
+# in ns: two delays one CHAR CLK apart for each column mode.
+BV5_DWDH_MODES = 0,0,0 0,0,623 0,1,623 1,0,0 1,0,374 1,1,374
+bv5_dwdh:
+	$(GHDL_CMD) -a $(GHDL_FLAGS) $(SIM_MODELS) $(DC0112_SOURCES) $(BV5_VIDEO_SOURCES) tb/bv5_dwdh_tb.vhd
+	$(GHDL_CMD) -e $(GHDL_FLAGS) bv5_dwdh_tb
+	@for m in $(BV5_DWDH_MODES); do \
+	  c=$$(echo $$m | cut -d, -f1); s=$$(echo $$m | cut -d, -f2); d=$$(echo $$m | cut -d, -f3); \
+	  $(GHDL_CMD) -r $(GHDL_FLAGS) bv5_dwdh_tb -gCOLS132=$$c -gSHORT=$$s -gDELAY=$$d \
 	    --ieee-asserts=disable || exit 1; \
 	done
 

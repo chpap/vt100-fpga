@@ -32,6 +32,11 @@ architecture behaviour of dc011 is
   signal addr_cnt_on: std_ulogic := '0' ;
   signal clk80_half: std_ulogic;
   signal clk132_half: std_ulogic := '0';
+  signal resync132: std_ulogic := '0';
+  -- horizontal count in the middle of HORIZ BLANK (first character of a
+  -- group, same count in both column modes) where the double-width dividers
+  -- are aligned with the scan
+  constant DW_ALIGN: std_ulogic_vector(8 downto 0) := "100010000";
   signal dot_clock_s: std_ulogic;
   signal dot_clock_d: std_ulogic;
   signal mode80: std_ulogic := '1';
@@ -113,22 +118,55 @@ begin
          output(0) => char_clk_delayed
     );
     --------------------------------------------------------------
+    -- Double-width lines load the video shift register on every other CHAR CLK
+    -- (TM 4.6.2.4). A mode write resets this divider but not the horizontal
+    -- counter, and a scan has an even number of characters, so the divider
+    -- alone stayed for good on whichever CHAR CLK the write happened to hit.
+    -- On the wrong one, double-width characters came out one CHAR CLK late
+    -- and the last one on the line was cut in half. It is therefore set to
+    -- its known state once per scan. hcdiv_out changes 4 dots after CHAR CLK
+    -- rises, so it is stable here.
     clock_divider_dot_half : process(char_clk_delayed,reset_count)
     begin
-        if(reset_count = '1') then
-           char_clk_half <= '0';
-	elsif(rising_edge(char_clk_delayed)) then
-	   char_clk_half <= not char_clk_half;
-	end if;
+       if(reset_count = '1') then
+          char_clk_half <= '0';
+       elsif(rising_edge(char_clk_delayed)) then
+          if hcdiv_out = DW_ALIGN then
+             char_clk_half <= '1';
+          else
+             char_clk_half <= not char_clk_half;
+          end if;
+       end if;
     end process clock_divider_dot_half;
 
     --------------------------------------------------------------
+    -- 132 columns: a character is 9 dots, so the half-rate dot clock must
+    -- follow the same pairs of characters and is aligned in the same place.
+    -- resync132 is taken on the falling edge, half a dot away from both
+    -- dot_clock_s (which clocks its inputs) and clk_in (which samples it).
+    resync132_proc : process(dot_clock_s,reset_count)
+    begin
+       if(reset_count = '1') then
+          resync132 <= '0';
+       elsif(falling_edge(dot_clock_s)) then
+          if mode80 = '0' and hcdiv_out = DW_ALIGN and dot_div = "0011" then
+             resync132 <= '1';
+          else
+             resync132 <= '0';
+          end if;
+       end if;
+    end process resync132_proc;
+
     clock_divider_132_half : process(clk_in,reset_count)
     begin
        if(reset_count = '1') then
-       	       clk132_half<= '0';
+          clk132_half <= '0';
        elsif(rising_edge(clk_in)) then
-               clk132_half <= not clk132_half;
+          if resync132 = '1' then
+             clk132_half <= '1';
+          else
+             clk132_half <= not clk132_half;
+          end if;
        end if;
     end process clock_divider_132_half;
 
