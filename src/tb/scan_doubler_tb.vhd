@@ -6,8 +6,9 @@
 -- scan doubler's output is checked against the native input:
 --   * output hsync period = half a native line (3060 output clocks)
 --   * output hsync low for HS_LEN output clocks, with black video under it
---   * every output line is a copy of the native line before it, sample for
---     sample, and each native line is shown exactly twice
+--   * every output line, from the end of its hsync on, is a copy of the native
+--     line before it, sample for sample, and each native line is shown exactly
+--     twice; in 132 columns the copy is SHIFT_132 samples later
 --   * output lines per field = 2 x native lines (FIELD_LINES, or
 --     FIELD_LINES +- 1 in interlaced modes, where the fields alternate)
 --   * the output vsync is low for VS_LINES output lines
@@ -38,9 +39,15 @@ end entity;
 
 architecture sim of scan_doubler_tb is
   constant T24      : time    := 40 ns;        -- 800 MHz / 32, as on the Nexys
-  constant HS_START : natural := 60;
+  constant HS_START : natural := 25;
   constant HS_LEN   : natural := 370;
   constant VS_LINES : natural := 2;
+  constant SHIFT_132 : natural := 40;
+  -- the last column write decides (0 = 80, 1 = 132 columns)
+  function shift return natural is
+  begin
+    if MODE_B = 1 or (MODE_B > 1 and MODE_A = 1) then return SHIFT_132; else return 0; end if;
+  end function;
   constant T_OLINE  : time    := 765 * T24;    -- half a native line
 
   function bit_n(v, i : integer) return std_ulogic is
@@ -54,6 +61,7 @@ architecture sim of scan_doubler_tb is
   signal LBA        : std_ulogic_vector(7 downto 0);
   signal dot, cclk, nwlb, vsr, nald, nhd, hbl, vrst, vdr, nvbl, csync, acnt : std_ulogic;
   signal hdrive     : std_ulogic;
+  signal mode80     : std_ulogic;
   signal video      : std_ulogic_vector(1 downto 0) := "00";
   signal vid_o      : std_ulogic_vector(1 downto 0);
   signal n_hs, n_vs : std_ulogic;
@@ -87,7 +95,7 @@ begin
     n_vid_wr_i => n_vid_wr, dw_i => '0', hold_req_i => '0', LBA_o => LBA,
     dot_clock_o => dot, char_clk_o => cclk, n_write_lb_o => nwlb, vsr_ld_o => vsr,
     n_addr_ld_o => nald, n_hdrive_o => nhd, hblank_o => hbl, vrst_o => vrst,
-    vdrive_o => vdr, n_vblank_o => nvbl, comp_sync_o => csync, addr_count_o => acnt);
+    vdrive_o => vdr, n_vblank_o => nvbl, comp_sync_o => csync, addr_count_o => acnt, mode80_o => mode80);
   hdrive <= not nhd;
 
   -- stand-in for DC012 video: changes on every dot, black in blanking
@@ -105,8 +113,9 @@ begin
   end process;
 
   dut: entity work.scan_doubler
-    generic map (WIDTH => 2, ADDR_BITS => 12, HS_START => HS_START, HS_LEN => HS_LEN, VS_LINES => VS_LINES)
-    port map (clk_s_i => clk48, clk_o_i => clk97, video_i => video, hdrive_i => hdrive, vdrive_i => vdr,
+    generic map (WIDTH => 2, ADDR_BITS => 12, HS_START => HS_START, HS_LEN => HS_LEN, VS_LINES => VS_LINES,
+                 SHIFT_132 => SHIFT_132)
+    port map (clk_s_i => clk48, clk_o_i => clk97, video_i => video, hdrive_i => hdrive, vdrive_i => vdr, cols132_i => not mode80,
               video_o => vid_o, n_hsync_o => n_hs, n_vsync_o => n_vs);
 
   stim: process
@@ -202,9 +211,10 @@ begin
           err("hsync width " & integer'image(hs_w) & ", expected " & integer'image(HS_LEN));
         end if;
         if j < len then
-          if vid_o /= rec(src)(j) then
+          -- the doubler blanks the tail of the background under the hsync
+          if n_hs = '1' and vid_o /= rec(src)(j - shift) then
             err("pixel " & integer'image(j) & " of native line " & integer'image(n_in - 1)
-                & " is " & to_string(vid_o) & ", expected " & to_string(rec(src)(j)));
+                & " is " & to_string(vid_o) & ", expected " & to_string(rec(src)(j - shift)));
           end if;
           compared := compared + 1;
           if vid_o /= "00" then lit := lit + 1; end if;

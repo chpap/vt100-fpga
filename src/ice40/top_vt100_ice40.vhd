@@ -115,6 +115,7 @@ architecture rtl of top_vt100_ice40 is
 
   signal nat_r, nat_g, nat_b : std_logic_vector(3 downto 0);
   signal nat_hsync, nat_vsync : std_logic;
+  signal nat_cols132 : std_logic;
   signal kbd_leds : std_logic_vector(5 downto 0);
 
   signal sd_video : std_ulogic_vector(1 downto 0);
@@ -152,6 +153,7 @@ begin
       videob_o   => nat_b,
       hsync_o    => nat_hsync,
       vsync_o    => nat_vsync,
+      cols132_o  => nat_cols132,
       dot_clock_o => open,
       led_o      => open,
       sw_i       => (others => '0'),
@@ -221,6 +223,7 @@ begin
       video_i   => std_ulogic_vector(nat_r(3 downto 2)),
       hdrive_i  => nat_hsync,
       vdrive_i  => nat_vsync,
+      cols132_i => nat_cols132,
       video_o   => sd_video,
       n_hsync_o => sd_n_hsync,
       n_vsync_o => sd_n_vsync

@@ -48,10 +48,22 @@
 --     blanking starts 18 (132 col) or 30 (80 col) samples later and ends
 --     576 or 600 samples after it (measured in GHDL with dc011.vhd).
 --   * the output hsync runs from sample HS_START to HS_START+HS_LEN-1 of each
---     output line, inside the blanking in both modes: with the defaults,
---     front porch ~0.3 us, sync 3.8 us (VGA: 3.8 us), back porch ~1.5 us.
---   * the output vsync covers VS_LINES output lines, starting with the first
---     playback of the native line in which vdrive_i rose. VGA uses 2 lines.
+--     output line. With the defaults the 80 column text starts 5.75 us after
+--     the start of the sync and is 24 us wide, which puts it in the middle of
+--     the 640x480 picture (5.7 us to 31.1 us).
+--   * 132 column text starts 32 samples (8 VGA pixels) earlier in the native
+--     line than 80 column text and is 20 samples narrower, so its left edge was
+--     off the screen on some monitors. With cols132_i high the video is
+--     played SHIFT_132 samples later, which gives both the same center.
+--     The VT100 unblanks 83 (137) columns, and the DC012 blanks one
+--     character after HORIZ BLANK H, so on a reverse screen the background
+--     reaches up to 60 samples into the line. The video is forced to black
+--     from the start of the line to the end of the output hsync.
+--   * the output vsync covers VS_LINES output lines, starting VS_DELAY native
+--     lines after the first playback of the native line in which vdrive_i
+--     rose. VGA uses 2 lines. The text starts 20 native lines after vdrive_i
+--     at 60 Hz; the delay leaves 36 VGA lines from the start of the sync to
+--     the text (640x480: 35), so all 480 lines are in the visible picture.
 -- Both output syncs are active low, like 640x480@60.
 -- ============================================================================
 library ieee;
@@ -62,9 +74,11 @@ entity scan_doubler is
   generic (
     WIDTH     : positive := 2;    -- bits per video sample
     ADDR_BITS : positive := 12;   -- samples per bank: 2**12 = 4096 >= 3060
-    HS_START  : natural  := 60;   -- output hsync start, in samples from hdrive rise
+    HS_START  : natural  := 25;   -- output hsync start, in samples from hdrive rise
     HS_LEN    : natural  := 370;  -- output hsync width, in output clocks (3.8 us)
     VS_LINES  : natural  := 2;    -- output vsync width, in output lines
+    VS_DELAY  : natural  := 2;    -- output vsync delay, in native lines
+    SHIFT_132 : natural  := 40;   -- 132 columns: video this many samples later
     -- false: sample the native signals on the falling edge of clk_s_i (the
     -- Nexys build, where the dot clocks come out of the MMCM aligned with
     -- clk_s_i). true: sample on the rising edge (the iCE40 build, where the
@@ -78,6 +92,7 @@ entity scan_doubler is
     video_i   : in  std_ulogic_vector(WIDTH - 1 downto 0);
     hdrive_i  : in  std_ulogic;   -- native horizontal drive, active high
     vdrive_i  : in  std_ulogic;   -- native vertical drive, active high
+    cols132_i : in  std_ulogic := '0';  -- 132-column mode
     video_o   : out std_ulogic_vector(WIDTH - 1 downto 0);
     n_hsync_o : out std_ulogic;
     n_vsync_o : out std_ulogic
@@ -98,16 +113,18 @@ architecture rtl of scan_doubler is
   signal wr_bank          : std_ulogic := '0';
   signal wr_addr          : natural range 0 to MAX_ADDR := 0;
   signal vs_seen          : std_ulogic := '0';
+  signal vs_pipe          : std_ulogic_vector(0 to VS_DELAY) := (others => '0');
   -- handed to the read side once per native line; stable for a whole line
   signal done_bank        : std_ulogic := '0';
   signal done_last        : natural range 0 to MAX_ADDR := 0;  -- last address of the line
-  signal done_vs          : std_ulogic := '0';
   signal line_tog         : std_ulogic := '0';
 
   -- read side (clk_o_i)
   signal tog_r            : std_ulogic_vector(2 downto 0) := (others => '0');
   signal rd_bank          : std_ulogic := '0';
   signal rd_addr          : natural range 0 to MAX_ADDR := 0;
+  signal vid_addr         : unsigned(ADDR_BITS - 1 downto 0) := (others => '0');
+  signal cols132_r        : std_ulogic_vector(1 downto 0) := "00";
   signal rd_last          : natural range 0 to MAX_ADDR := 0;
   signal rd_active        : std_ulogic := '0';
   signal second           : std_ulogic := '0';
@@ -154,7 +171,7 @@ begin
         -- new native line: hand the finished bank to the read side
         done_bank <= wr_bank;
         done_last <= wr_addr;
-        done_vs   <= vs_seen;
+        vs_pipe   <= vs_seen & vs_pipe(0 to VS_DELAY - 1);
         line_tog  <= not line_tog;
         wr_bank   <= not wr_bank;
         wr_addr   <= 0;
@@ -186,7 +203,7 @@ begin
         rd_active <= '1';
         second    <= '0';
         start     := true;
-        if done_vs = '1' then
+        if vs_pipe(VS_DELAY) = '1' then
           vc := VS_LINES;
         end if;
       elsif rd_active = '1' then
@@ -202,6 +219,19 @@ begin
           rd_addr <= rd_addr + 1;
         end if;
       end if;
+      -- address of the video: rd_addr, or SHIFT_132 behind it. Below zero it
+      -- wraps to the top of the bank; that is under the output hsync, where
+      -- the video is black.
+      cols132_r <= cols132_r(0) & cols132_i;
+      if start then
+        if cols132_r(1) = '1' then
+          vid_addr <= to_unsigned((DEPTH - SHIFT_132) mod DEPTH, ADDR_BITS);
+        else
+          vid_addr <= (others => '0');
+        end if;
+      else
+        vid_addr <= vid_addr + 1;
+      end if;
       if start then
         if vc > 0 then
           vs_line <= '1';
@@ -213,8 +243,12 @@ begin
       vs_cnt <= vc;
 
       -- one clock of RAM latency; the syncs are delayed to match
-      q     <= mem(to_integer(unsigned'(rd_bank & to_unsigned(rd_addr, ADDR_BITS))));
-      act_d <= rd_active;
+      q     <= mem(to_integer(unsigned'(rd_bank & vid_addr)));
+      if rd_active = '1' and rd_addr >= HS_START + HS_LEN then
+        act_d <= '1';
+      else
+        act_d <= '0';
+      end if;
       if rd_active = '1' and rd_addr >= HS_START and rd_addr < HS_START + HS_LEN then
         hs_d <= '1';
       else

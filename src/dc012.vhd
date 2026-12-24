@@ -183,7 +183,14 @@ begin
   --   hcnt 1 -> 2 : boundary detect clocks the scroll flip-flop
   --   hcnt 2 -> 3 : HOLD REQUEST is set (three character times after
   --                 HORIZ BLANK H, TM Figure 4-6-8)
-  --   hcnt 3 -> 4 : the scan and offset counters advance to the next scan
+  --   HORIZ BLANK H low again : the scan and offset counters advance to the
+  --                 next scan. VERT RESET H, which clears them, lasts until
+  --                 about 5 us after HORIZ BLANK H rises (TM Figure 4-6-9); it
+  --                 must be over by then so that the scan it falls in is
+  --                 counted. They used to advance at hcnt 3 -> 4, inside VERT
+  --                 RESET H: the next scan was a first scan again, used up a
+  --                 fill line, and the text began 11 scans after VERT RESET H
+  --                 instead of 20, with its first row hidden by VERT BLANK L.
   -- The counters advance after the HOLD REQUEST decision, so HOLD REQUEST is
   -- decided on the same Counter In Use value that the scan count output
   -- latched at the rising edge of HORIZ BLANK H. That makes the scan where
@@ -209,7 +216,7 @@ begin
         offset_counter <= scroll_latch_H & scroll_latch_L;
         scan_counter <= "0000";
       elsif rising_edge(char_clk_i) then
-        if hcnt = 3 then
+        if hblank_i = '0' and hcnt /= 0 then
           -- Wrap 9 -> 0 as 9 + 7 (mod 16), not with a constant. Yosys
           -- (0.72) opt_dff folds a constant here into a sync reset on this
           -- async-load FF and then drops it, so on iCE40 the counter ran

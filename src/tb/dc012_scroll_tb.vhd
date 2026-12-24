@@ -124,7 +124,8 @@ begin
     variable expect_dma : boolean;
   begin
     wait until falling_edge(vrst);
-    n := 0;
+    -- VERT RESET falls in the blank of scan 0, so the next blank is scan 1
+    n := 1;
     wait until rising_edge(hbl);
     -- each pass starts at a HORIZ BLANK H rising edge and ends at the next
     while n < NBLANK loop
@@ -179,7 +180,7 @@ begin
       errors := errors + 1;
     end if;
     if errors = 0 then
-      report "DC012 SCROLL PASSED (132=" & integer'image(COLS132) & ", " & integer'image(NBLANK) &
+      report "DC012 SCROLL PASSED (132=" & integer'image(COLS132) & ", " & integer'image(NBLANK - 1) &
         " scans, " & integer'image(ndma) & " DMAs, " & integer'image(nforced) & " forced by a new scroll zone)";
     else
       report "DC012 SCROLL FAILED: " & integer'image(errors) & " errors" severity failure;

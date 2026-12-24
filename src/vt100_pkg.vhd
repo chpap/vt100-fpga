@@ -220,6 +220,7 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       BV4_VERT_DRIVE_L_o : out std_ulogic;
       BV4_EVEN_FIELD_L_o : out std_ulogic;
       BV4_VERT_FREQ_INT_L_o : out std_ulogic;
+      BV4_COLS80_H_o : out std_ulogic; -- not on the sheet: DC011 in 80 columns
       BV4_SC_H_o : out std_ulogic_vector(3 downto 0);
       BV5_RV_H_i: in  std_ulogic;
       J9_COMP_o: out std_ulogic_vector(3 downto 0);

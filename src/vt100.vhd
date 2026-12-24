@@ -108,6 +108,7 @@ architecture rtl of vt100 is
   signal BV4_DOT_CLK_H: std_ulogic;
   signal BV4_VSR_LOAD_H: std_ulogic;
   signal BV4_HORIZ_DRIVE_L: std_ulogic;
+  signal BV4_COLS80_H: std_ulogic;
   signal BV4_VERT_DRIVE_L: std_ulogic;
   signal BV5_SERIAL_VIDEO_H: std_ulogic;
   signal BV4_HORIZ_BLK_H: std_ulogic;
@@ -227,6 +228,7 @@ begin
       BV4_VERT_DRIVE_L_o => BV4_VERT_DRIVE_L,
       BV4_EVEN_FIELD_L_o => BV4_EVEN_FIELD_L,
       BV4_VERT_FREQ_INT_L_o => BV4_VERT_FREQ_INT_L,
+      BV4_COLS80_H_o => BV4_COLS80_H,
       BV4_SC_H_o => BV4_SC_H,
       BV5_RV_H_i => BV5_RV_H,
       J9_COMP_o => J9_COMP,
@@ -356,6 +358,7 @@ begin
    videob_o <= J9_COMP;
    hsync_o <= not BV4_HORIZ_DRIVE_L;
    vsync_o <= not BV4_VERT_DRIVE_L;
+   cols132_o <= not BV4_COLS80_H;
    rxd0 <= rxd0_i;
    sw_sync_proc: process(clk100_i)
    begin
