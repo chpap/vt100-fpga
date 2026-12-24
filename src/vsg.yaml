@@ -1,0 +1,85 @@
+# Layout rules for the project's own VHDL, for VHDL Style Guide
+# (https://vhdl-style-guide.readthedocs.io, pip install vsg). Only layout:
+# indentation, spaces, line breaks and column alignment. No rule here renames,
+# adds or removes code. From src/:
+#   vsg -c vsg.yaml --fix dc011.vhd
+# Do not run it on third-party files (ps2_keyboard*.vhd, debounce.vhd,
+# delay.vhd, xilinx_block_ram*.vhd).
+indent:
+  tokens:
+    use_clause:
+      keyword:
+        token: current
+        after: current
+        token_if_no_matching_library_clause: current
+        token_after_library_clause: current
+rule:
+  global:
+    disable: true
+    indent_size: 2
+    indent_style: spaces
+  group:
+    indent:
+      disable: false
+    whitespace:
+      disable: false
+  port_007:
+    spaces_after: 2
+  port_008:
+    spaces_after: 1
+  architecture_026:
+    disable: false
+  component_017:
+    disable: false
+  component_018:
+    disable: false
+  component_020:
+    disable: false
+  entity_017:
+    disable: false
+  entity_020:
+    disable: false
+  entity_028:
+    disable: false
+  generic_010:
+    disable: false
+  generic_013:
+    disable: false
+  generic_018:
+    disable: false
+  generic_map_003:
+    disable: false
+  generic_map_004:
+    disable: false
+  generic_map_005:
+    disable: false
+  instantiation_005:
+    disable: false
+  instantiation_010:
+    disable: false
+  instantiation_012:
+    disable: false
+  instantiation_019:
+    disable: false
+  instantiation_029:
+    disable: false
+  port_014:
+    disable: false
+  port_016:
+    disable: false
+  port_021:
+    disable: false
+  port_map_003:
+    disable: false
+  port_map_004:
+    disable: false
+  port_map_005:
+    disable: false
+  port_map_009:
+    disable: false
+  process_011:
+    disable: false
+  process_015:
+    disable: false
+  process_033:
+    disable: false

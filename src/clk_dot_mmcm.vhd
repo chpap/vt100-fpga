@@ -57,12 +57,12 @@ use ieee.std_logic_1164.all;
 
 entity clk_dot_mmcm is
   port (
-    clk24_i  : in  std_logic;  -- DC011 master clock (PLL "24.07 MHz" output)
-    reset_i  : in  std_logic;  -- active high, e.g. not PLL locked
-    clk24_o  : out std_logic;  -- = clk24_i frequency, phase-aligned with clk16_o/48/97
-    clk16_o  : out std_logic;  -- 2/3 of clk24_i: 80-column dot clock
-    clk48_o  : out std_logic;  -- 2 x clk24_i: scan doubler sample clock
-    clk97_o  : out std_logic;  -- 4 x clk24_i: scan doubler VGA pixel clock
+    clk24_i  : in  std_logic; -- DC011 master clock (PLL "24.07 MHz" output)
+    reset_i  : in  std_logic; -- active high, e.g. not PLL locked
+    clk24_o  : out std_logic; -- = clk24_i frequency, phase-aligned with clk16_o/48/97
+    clk16_o  : out std_logic; -- 2/3 of clk24_i: 80-column dot clock
+    clk48_o  : out std_logic; -- 2 x clk24_i: scan doubler sample clock
+    clk97_o  : out std_logic; -- 4 x clk24_i: scan doubler VGA pixel clock
     locked_o : out std_logic
   );
 end entity;
@@ -74,20 +74,20 @@ architecture rtl of clk_dot_mmcm is
   -- these as the strings "FALSE"/"TRUE" (Makefile.openxc7 build).
   component MMCME2_ADV is
     generic (
-      BANDWIDTH            : string  := "OPTIMIZED";
-      CLKFBOUT_MULT_F      : real    := 5.000;
-      CLKFBOUT_PHASE       : real    := 0.000;
-      CLKIN1_PERIOD        : real    := 0.000;
-      CLKIN2_PERIOD        : real    := 0.000;
-      CLKOUT0_DIVIDE_F     : real    := 1.000;
-      CLKOUT0_DUTY_CYCLE   : real    := 0.500;
-      CLKOUT0_PHASE        : real    := 0.000;
-      CLKOUT1_DIVIDE       : integer := 1;
-      CLKOUT2_DIVIDE       : integer := 1;
-      CLKOUT3_DIVIDE       : integer := 1;
-      COMPENSATION         : string  := "ZHOLD";
-      DIVCLK_DIVIDE        : integer := 1;
-      REF_JITTER1          : real    := 0.010
+      BANDWIDTH          : string  := "OPTIMIZED";
+      CLKFBOUT_MULT_F    : real    := 5.000;
+      CLKFBOUT_PHASE     : real    := 0.000;
+      CLKIN1_PERIOD      : real    := 0.000;
+      CLKIN2_PERIOD      : real    := 0.000;
+      CLKOUT0_DIVIDE_F   : real    := 1.000;
+      CLKOUT0_DUTY_CYCLE : real    := 0.500;
+      CLKOUT0_PHASE      : real    := 0.000;
+      CLKOUT1_DIVIDE     : integer := 1;
+      CLKOUT2_DIVIDE     : integer := 1;
+      CLKOUT3_DIVIDE     : integer := 1;
+      COMPENSATION       : string  := "ZHOLD";
+      DIVCLK_DIVIDE      : integer := 1;
+      REF_JITTER1        : real    := 0.010
     );
     port (
       CLKFBIN      : in  std_logic;
@@ -141,18 +141,18 @@ architecture rtl of clk_dot_mmcm is
 begin
   mmcm_inst : MMCME2_ADV
     generic map (
-      BANDWIDTH        => "OPTIMIZED",
-      CLKIN1_PERIOD    => 40.000,   -- 25.0 MHz (PLL: 800 MHz / 32)
-      DIVCLK_DIVIDE    => 1,
-      CLKFBOUT_MULT_F  => 36.000,   -- VCO = 900 MHz
-      CLKFBOUT_PHASE   => 0.000,
-      CLKOUT0_DIVIDE_F => 54.000,   -- 16.6667 MHz = 2/3 of input (integer divide)
-      CLKOUT0_PHASE    => 0.000,
+      BANDWIDTH          => "OPTIMIZED",
+      CLKIN1_PERIOD      => 40.000, -- 25.0 MHz (PLL: 800 MHz / 32)
+      DIVCLK_DIVIDE      => 1,
+      CLKFBOUT_MULT_F    => 36.000, -- VCO = 900 MHz
+      CLKFBOUT_PHASE     => 0.000,
+      CLKOUT0_DIVIDE_F   => 54.000, -- 16.6667 MHz = 2/3 of input (integer divide)
+      CLKOUT0_PHASE      => 0.000,
       CLKOUT0_DUTY_CYCLE => 0.500,
-      CLKOUT1_DIVIDE   => 18,       -- 50 MHz = 2 x input (scan doubler)
-      CLKOUT2_DIVIDE   => 9,        -- 100 MHz = 4 x input (scan doubler)
-      CLKOUT3_DIVIDE   => 36,       -- 25.0 MHz = input, for DC011 and the CPU
-      COMPENSATION     => "ZHOLD"
+      CLKOUT1_DIVIDE     => 18,     -- 50 MHz = 2 x input (scan doubler)
+      CLKOUT2_DIVIDE     => 9,      -- 100 MHz = 4 x input (scan doubler)
+      CLKOUT3_DIVIDE     => 36,     -- 25.0 MHz = input, for DC011 and the CPU
+      COMPENSATION       => "ZHOLD"
     )
     port map (
       CLKIN1       => clk24_i,
@@ -191,9 +191,34 @@ begin
     );
 
   -- Feedback through a BUFG so the output is phase-aligned with clk24_i.
-  bufg_fb : BUFG port map (I => clk_fb_out, O => clk_fb_in);
-  bufg_16 : BUFG port map (I => clk16_unbuffered, O => clk16_o);
-  bufg_48 : BUFG port map (I => clk48_unbuffered, O => clk48_o);
-  bufg_97 : BUFG port map (I => clk97_unbuffered, O => clk97_o);
-  bufg_24 : BUFG port map (I => clk24_unbuffered, O => clk24_o);
+  bufg_fb : BUFG
+    port map (
+      I => clk_fb_out,
+      O => clk_fb_in
+    );
+
+  bufg_16 : BUFG
+    port map (
+      I => clk16_unbuffered,
+      O => clk16_o
+    );
+
+  bufg_48 : BUFG
+    port map (
+      I => clk48_unbuffered,
+      O => clk48_o
+    );
+
+  bufg_97 : BUFG
+    port map (
+      I => clk97_unbuffered,
+      O => clk97_o
+    );
+
+  bufg_24 : BUFG
+    port map (
+      I => clk24_unbuffered,
+      O => clk24_o
+    );
+
 end architecture;
