@@ -119,9 +119,7 @@ begin
     if (S = '0') then
       TMP <= '1';
     elsif (rising_edge(clk_i)) then
-      -- if(S='1' and R='1')then
       TMP <= D;
-    -- end if;
     end if;
   end process;
 
@@ -131,7 +129,6 @@ end rtl;
 
 library ieee;
 use ieee. std_logic_1164.all;
-
 
 -- positive triggered FF ie 74ls74
 architecture rtl of SR_FF_p_r is

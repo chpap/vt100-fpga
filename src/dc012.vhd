@@ -20,7 +20,6 @@ use ieee.numeric_std.all;
 use ieee.math_real.all;
 use work.dc0112_pkg.all;
 
-
 entity dc012 is
   port (
     dot_clock_i   : in  std_ulogic;
@@ -50,12 +49,11 @@ end entity;
 architecture behaviour of dc012 is
   type basic_attr_type is
       (ATTR_NONE, ATTR_UNDERLINE, ATTR_REVERSE_VIDEO, TERMINATE, UNDERLINE, BOLD, BLINK);
-  type basic_attribute_vector is array(6 downto 0) of basic_attr_type;
   type beam_code_type is
       (O, D, N, B, X);
   type beam_code_vector is array(1 downto 0) of beam_code_type;
 
-  -- Purpose: This function performs a bitwise xor on the input vector
+  -- Beam code to VIDEO OUT 2 & VIDEO OUT 1 (Table 4-6-4)
   function f_vid_out (
     current_beam_code: in beam_code_type)
     return std_ulogic_vector is
@@ -71,35 +69,27 @@ architecture behaviour of dc012 is
     return vid_out;
   end function f_vid_out;
 
-  signal attribute_vector  : basic_attribute_vector := (ATTR_NONE, ATTR_UNDERLINE, ATTR_REVERSE_VIDEO, TERMINATE, UNDERLINE, BOLD, BLINK);
-  signal beam_code         : beam_code_vector := (D, O);
-  signal current_beam_code : beam_code_type;
-  signal vid_in            : std_ulogic := '0';
-  signal scan_cnt          : std_ulogic_vector(3 downto 0) := (others => '0');
-  signal scan_base         : std_ulogic_vector(3 downto 0) := (others => '0');
+  signal beam_code : beam_code_vector := (D, O);
+  signal vid_in    : std_ulogic := '0';
+  signal scan_cnt  : std_ulogic_vector(3 downto 0) := (others => '0');
+  signal scan_base : std_ulogic_vector(3 downto 0) := (others => '0');
 
-
-
-  signal basic_attribute  : basic_attr_type := ATTR_NONE;
-  signal vidout           : std_ulogic_vector(1 downto 0) := "00";
-  signal latch1           : std_ulogic_vector(2 downto 0) := "011";
-  signal latch2           : std_ulogic_vector(1 downto 0) := "11";
-  signal offset_counter   : std_ulogic_vector(3 downto 0) := "0000";
-  signal scan_counter     : std_ulogic_vector(3 downto 0) := "0000";
-  signal character_effect : std_ulogic;
-  signal top_scan         : std_ulogic;
-  signal scroll_mux_out   : std_ulogic_vector(3 downto 0);
-  signal scroll_latch_L   : std_ulogic_vector(1 downto 0) := "00";
-  signal scroll_latch_H   : std_ulogic_vector(1 downto 0) := "00";
+  signal basic_attribute : basic_attr_type := ATTR_NONE;
+  signal vidout          : std_ulogic_vector(1 downto 0) := "00";
+  signal latch1          : std_ulogic_vector(2 downto 0) := "011";
+  signal latch2          : std_ulogic_vector(1 downto 0) := "11";
+  signal offset_counter  : std_ulogic_vector(3 downto 0) := "0000";
+  signal scan_counter    : std_ulogic_vector(3 downto 0) := "0000";
+  signal top_scan        : std_ulogic;
+  signal scroll_mux_out  : std_ulogic_vector(3 downto 0);
+  signal scroll_latch_L  : std_ulogic_vector(1 downto 0) := "00";
+  signal scroll_latch_H  : std_ulogic_vector(1 downto 0) := "00";
   -- character clocks since HORIZ BLANK H rose (0 outside blanking, saturates)
-  signal hcnt               : integer range 0 to 7 := 0;
-  signal new_scrol_zone_out : std_ulogic := '0';
-  -- signal hblank_delayed2: std_ulogic;
+  signal hcnt                                                            : integer range 0 to 7 := 0;
+  signal new_scrol_zone_out                                              : std_ulogic := '0';
   signal blink_ff                                                        : std_ulogic := '0';
   signal reverse_field_ff                                                : std_ulogic := '0';
   signal vfreq_intr_ff                                                   : std_ulogic := '0';
-  signal intr_clear                                                      : std_ulogic := '0';
-  signal hblank_ff                                                       : std_ulogic := '0';
   signal hblank_dc12                                                     : std_ulogic := '0';
   signal post_term                                                       : std_ulogic;
   signal attr_rv                                                         : std_ulogic := '0';
@@ -113,26 +103,9 @@ architecture behaviour of dc012 is
   signal hold_req_int                                                    : std_ulogic := '0';
   signal hold_req_ff                                                     : std_ulogic := '0';
   signal clk_scroll                                                      : std_ulogic := '0';
-  component latch1_comp is
-    Port (
-      clk_i               : in  STD_LOGIC; -- Το γρήγορο κύριο ρολόι
-      n_addr_ld_i, vrst_i : in  std_ulogic;
-      reset_i             : in  std_ulogic;
-      latch_in            : in  std_ulogic_vector(2 downto 0);
-      latch_out           : out std_ulogic_vector(2 downto 0)
-    );
-  end component;
 
 begin
   -- DELAYS
-  -- delay_inst32: delay
-  -- generic map(CYCLES => 2, WIDTH => 1)
-  -- port map(clk => char_clk_i,
-  --     rst => not n_rst_i,
-  --     en  => '1',
-  --     input => ""&hblank_i,
-  --     output(0) => hblank_delayed2
-  -- );
   delay_inst2 : delay
     generic map (
       CYCLES => 2, WIDTH => 1
@@ -157,14 +130,6 @@ begin
       output(0) => vid_in_delayed
     );
 
-  -- LATCH1_PROC: latch1_comp port map(
-  --   clk_i => clk_i,
-  --       n_addr_ld_i => n_addr_ld_i,
-  --       vrst_i => '0',
-  --       reset_i => vrst_i,
-  --       latch_in => ( revvid_i & n_d_h_i & n_d_w_i ),
-  --       latch_out => latch1
-  --     );
   latch1_proc : process (n_addr_ld_i, vrst_i) is
   begin
     if (vrst_i = '1') then
@@ -176,15 +141,12 @@ begin
     end if;
   end process latch1_proc;
 
-
   latch2_proc : process (hold_req_o, vrst_i) is
   begin
     if rising_edge(hold_req_o) then
       latch2 <= latch1(1 downto 0); -- (n_d_h_i,n_d_w_i)
     end if;
   end process latch2_proc;
-
-
 
   -- HORIZONTAL TIME REFERENCE (TM 4.6.3.6)
   -- A small counter started by HORIZ BLANK H and clocked by CHAR CLK. All the
@@ -246,7 +208,7 @@ begin
     end if;
   end process scan_counter_proc;
 
-  --  -- COMMAND DECOdER
+  -- COMMAND DECODER
   command_decode : process (n_vid_w2_i, vrst_i, data_i) is
     variable TMP_scroll_latch_L, TMP_scroll_latch_H                : std_ulogic_vector(1 downto 0) := (others => '0');
     variable TMP_blink_ff, TMP_vfreq_intr_ff, TMP_reverse_field_ff : std_ulogic := '0';
@@ -289,7 +251,7 @@ begin
     basic_attribute <= TMP_basic_attribute;
   end process command_decode;
 
-  -- SCAN_COUNT_SEQ (TM 4.6.3.4)
+  -- SCAN COUNT SEQUENCE (TM 4.6.3.4)
   -- The Counter In Use is held at the rising edge of HORIZ BLANK H, and the
   -- scan count math is applied to it with the second line attribute latch
   -- (latch2). latch2 changes at the rising edge of HOLD REQ H, still inside
@@ -316,7 +278,6 @@ begin
     -- no double height: subtract 1 modulo 16
     scan_base - 1 when others;
   scan_cnt_o <= scan_cnt;
-
 
   -- SCROLL MUX
   scroll_mux_out <= offset_counter when clk_scroll = '1' else scan_counter;
@@ -372,17 +333,7 @@ begin
       n_Q   => open
     );
 
-  --  -- TERM  FF
-  --   SR_FF_TERM: SR_FF_p
-  --     port map(
-  --      D => n_term_i,
-  --      S => '1',
-  --      R => hblank_i,
-  --      clk_i => char_clk_i,
-  --      Q => n_term_ff,
-  --      n_Q => open
-  --     );
-  --
+  -- TERMINATE flip-flop: set through HORIZ BLANK H, cleared by the terminator
   term_ff_latch_proc : process (char_clk_i, hblank_i, n_term_i) is
   begin
     if (hblank_i = '1') then
@@ -391,7 +342,6 @@ begin
       n_term_ff <= '0';
     end if;
   end process term_ff_latch_proc;
-
 
   vf_intr_o  <= vfreq_intr_ff;
 
@@ -512,67 +462,3 @@ begin
   vid2out_o <= vidout(1);
 
 end architecture;
------------------------------------------
--- library ieee;
--- use ieee.std_logic_1164.all;
--- use ieee.std_logic_arith.all;
--- use ieee.std_logic_unsigned.all;
--- use ieee.numeric_std.all;
--- use ieee.math_real.all;
--- use work.dc0112_pkg.all;
---
---
-----  latch1_proc: process (n_addr_ld_i, vrst_i) is
--- entity latch1_comp is
---    Port ( clk_i: in  STD_LOGIC; -- Το γρήγορο κύριο ρολόι
---           n_addr_ld_i, vrst_i : in  std_ulogic;
---           reset_i            : in  std_ulogic;
---           latch_in         : in std_ulogic_vector(2 downto 0);
---           latch_out        : out std_ulogic_vector(2 downto 0));
--- end latch1_comp;
---
--- architecture Behavioral of latch1_comp  is
---    -- Σήματα για συγχρονισμό και ανίχνευση ακμής
---    signal clk1_r, clk1_rr, clk1_rrr : std_ulogic := '0';
---    signal clk2_r, clk2_rr, clk2_rrr : std_ulogic := '0';
---
---    signal en_n_addr, en_vrst : std_ulogic := '0';
--- begin
---    -- Διαδικασία Συγχρονισμού στο Κύριο Ρολόι
---    process(clk_i)
---    begin
---        if rising_edge(clk_i) then
---            -- Συγχρονισμός clk1
---            clk1_rrr <= clk1_rr;
---            clk1_rr  <= clk1_r;
---            clk1_r   <= n_addr_ld_i;
---
---            -- Συγχρονισμός clk2
---            clk2_rrr <= clk2_rr;
---            clk2_rr  <= clk2_r;
---            clk2_r   <= vrst_i;
---
---        end if;
---    end process;
---
---    -- Ανίχνευση Ανερχόμενης Ακμής (Rising Edge Detection)
---    --en_n_addr <= clk1_rr and (not clk1_rrr);
---    en_vrst <= clk2_rr and (not clk2_rrr);
---
---    -- Ανίχνευση Ακμής (Falling Edge Detection)
---    en_n_addr <= clk1_rrr and (not clk1_rr);
---    --en_vrst <= clk2_rrr and (not clk2_rr);
---    process(clk_i, reset_i)
---        variable TMP: std_ulogic_vector(2 downto 0) := (others => '0');
---    begin
---        if reset_i = '1' then
---            TMP := (others => '0');
---        elsif rising_edge(clk_i) then
---            if en_vrst = '1' then TMP := (others => '0');
---      elsif en_n_addr = '1' then TMP := latch_in ; end if;
---        end if;
---  latch_out <= TMP;
---    end process;
---
--- end Behavioral;
---

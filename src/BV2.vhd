@@ -48,19 +48,17 @@ entity BV2 is
     BV2_SEL_ATT_RAM_L_o : out std_ulogic
   );
 
-
 end BV2;
 architecture rtl of BV2 is
-  signal iomux_in     : std_ulogic_vector(3 downto 0);
-  signal iomux_out    : std_ulogic_vector(7 downto 0);
-  signal nvr_latch    : std_logic_vector(5 downto 0);
-  signal n_mem_dec_en : std_ulogic;
-  signal rom_select   : std_ulogic;
-  signal memmux_out   : std_ulogic_vector(7 downto 0);
-  signal memmux_in    : std_ulogic_vector(5 downto 0);
+  signal iomux_in          : std_ulogic_vector(3 downto 0);
+  signal iomux_out         : std_ulogic_vector(7 downto 0);
+  signal nvr_latch         : std_logic_vector(5 downto 0);
+  signal n_mem_dec_en      : std_ulogic;
+  signal rom_select        : std_ulogic;
+  signal memmux_out        : std_ulogic_vector(7 downto 0);
+  signal memmux_in         : std_ulogic_vector(5 downto 0);
   type D_mem_t is array(0 to 2) of std_ulogic_vector(7 downto 0);
-  signal D_mem_o      : D_mem_t;
-  -- signal D_mem_i: D_mem_t;
+  signal D_mem_o           : D_mem_t;
   signal wren              : std_ulogic_vector(2 downto 0) := (others => '0');
   signal D_ROM             : std_ulogic_vector(7 downto 0);
   signal BV2_NVR_WR_L      : std_ulogic;
@@ -70,7 +68,6 @@ architecture rtl of BV2 is
   signal lba7_clean        : std_ulogic := '0';
   attribute ASYNC_REG : string;
   attribute ASYNC_REG of lba7_sync : signal is "TRUE";
-  signal wren_null         : std_ulogic := 'Z';
 begin
   -----  IO MEMORY DECODER -----
   iomux_in <= A0_H_i(7) & A0_H_i(6) & A0_H_i(5) & ((not A0_H_i(1)) or BV6_IO_WR_L_i);

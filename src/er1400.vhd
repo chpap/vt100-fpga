@@ -16,8 +16,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use ieee.std_logic_unsigned.all;
--- use work.xilinx_block_ram_pkg.all;
-
 
 entity er1400 is
   port (
@@ -28,7 +26,6 @@ entity er1400 is
     c_i    : in  std_logic_vector(2 downto 0)
   );
 end er1400;
-
 
 architecture syn of er1400 is
   -- Model of the GI ER1400 (E24 on the BV2 sheet): 100 words x 14 bits.

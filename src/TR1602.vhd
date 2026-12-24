@@ -24,7 +24,6 @@ use ieee.math_real.all;
 --                 and tristate bus controls.
 -- ============================================================================
 
-
 entity TR1602 is
   Port (
     -- uart interface
@@ -118,13 +117,10 @@ architecture RTL of TR1602 is
   signal r_tro : std_ulogic := '1';
 
   -- Negative logic load tracking
-  signal n_thrl_prev : std_ulogic := '1';
-
 
   -- Receiver Internal Signals (Shared declaration for Part 2)
   signal rx_clk_div   : unsigned(3 downto 0) := (others => '0');
   signal rx_busy      : std_ulogic := '0';
-  signal rx_sample_en : std_ulogic := '0';
   signal rx_bit_cnt   : integer range 0 to 15 := 0;
   signal rx_shift_reg : std_ulogic_vector(7 downto 0) := (others => '0');
 
@@ -201,7 +197,6 @@ begin
 
   thr_empty <= thr_flag xor thr_flag_held;
 
-
   -- Load TR on falling edge of TRC
   process (trc_i, mr_i, tr_empty, thr_empty)
   begin
@@ -217,9 +212,7 @@ begin
     end if;
   end process;
 
-
   tr_empty <= tr_flag xor tr_flag_held;
-
 
   ---------------------------------------------------------------------------
   -- Transmitter Holding Register (THR) & FIFO Load Interface

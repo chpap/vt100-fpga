@@ -42,40 +42,34 @@ entity kb_uart is
 end kb_uart;
 
 architecture rtl of kb_uart is
-  signal line_act, l1, l2, l3, l4, local                    : std_ulogic := '0';
-  signal data_avail, data_processed                         : std_ulogic := '0';
-  signal data_reset                                         : std_ulogic := '0';
-  signal scan_request                                       : std_ulogic := '0';
-  signal beep                                               : std_ulogic := '0';
-  signal data_in                                            : std_ulogic_vector(7 downto 0) := (others => '0');
-  signal rd                                                 : std_ulogic_vector(7 downto 0);
-  signal xd                                                 : std_ulogic_vector(7 downto 0) := (others => '0');
-  signal key_in                                             : std_ulogic_vector(6 downto 0) := (others => '1');
-  signal counter                                            : std_ulogic_vector(7 downto 0) := (others => '0');
-  signal KB2_KEY_DOWN_L                                     : std_ulogic := '1';
-  signal ff2_n_q                                            : std_ulogic;
-  signal ff2_set                                            : std_ulogic;
-  signal n_drr                                              : std_ulogic;
-  signal dr                                                 : std_ulogic;
-  signal kbd_clk                                            : std_ulogic;
-  signal thre                                               : std_ulogic;
-  signal jk_reset                                           : std_ulogic;
-  signal clk_counter                                        : std_ulogic;
-  signal counter_clear                                      : std_ulogic;
-  signal n_counter_match                                    : std_ulogic;
-  signal data_strobe                                        : std_ulogic;
-  signal SPKR                                               : std_ulogic;
-  signal n_kbd_wr_r, n_kbd_wr_rr, n_kbd_wr_rrr, n_kbd_wr_ne : std_ulogic := '0';
-  signal ps2_key_down                                       : std_ulogic;                    -- PS/2 key at the scan address is down
-  signal ps2_code_new                                       : std_ulogic;                    -- one clk_i pulse per PS/2 byte
-  signal ps2_code                                           : std_ulogic_vector(7 downto 0); -- last PS/2 byte (debug)
-  signal btn_sync                                           : std_ulogic_vector(1 downto 0) := "00";
-  signal btn_db                                             : std_ulogic := '0';
-  signal btn_db_cnt                                         : natural range 0 to btn_debounce_cycles - 1 := 0;
-  signal btn_hold_cnt                                       : natural range 0 to btn_min_hold_cycles := 0;
-  signal btn_next                                           : std_ulogic_vector(6 downto 0) := btn_first_key;
-  signal btn_key                                            : std_ulogic_vector(6 downto 0) := (others => '0');
-  signal btn_key_down                                       : std_ulogic := '0';
+  signal line_act, l1, l2, l3, l4, local : std_ulogic := '0';
+  signal scan_request                    : std_ulogic := '0';
+  signal beep                            : std_ulogic := '0';
+  signal rd                              : std_ulogic_vector(7 downto 0);
+  signal xd                              : std_ulogic_vector(7 downto 0) := (others => '0');
+  signal counter                         : std_ulogic_vector(7 downto 0) := (others => '0');
+  signal KB2_KEY_DOWN_L                  : std_ulogic := '1';
+  signal ff2_n_q                         : std_ulogic;
+  signal ff2_set                         : std_ulogic;
+  signal n_drr                           : std_ulogic;
+  signal dr                              : std_ulogic;
+  signal kbd_clk                         : std_ulogic;
+  signal thre                            : std_ulogic;
+  signal jk_reset                        : std_ulogic;
+  signal clk_counter                     : std_ulogic;
+  signal counter_clear                   : std_ulogic;
+  signal n_counter_match                 : std_ulogic;
+  signal data_strobe                     : std_ulogic;
+  signal ps2_key_down                    : std_ulogic;                    -- PS/2 key at the scan address is down
+  signal ps2_code_new                    : std_ulogic;                    -- one clk_i pulse per PS/2 byte
+  signal ps2_code                        : std_ulogic_vector(7 downto 0); -- last PS/2 byte (debug)
+  signal btn_sync                        : std_ulogic_vector(1 downto 0) := "00";
+  signal btn_db                          : std_ulogic := '0';
+  signal btn_db_cnt                      : natural range 0 to btn_debounce_cycles - 1 := 0;
+  signal btn_hold_cnt                    : natural range 0 to btn_min_hold_cycles := 0;
+  signal btn_next                        : std_ulogic_vector(6 downto 0) := btn_first_key;
+  signal btn_key                         : std_ulogic_vector(6 downto 0) := (others => '0');
+  signal btn_key_down                    : std_ulogic := '0';
 
   component ps2_to_vt100 is
     generic (
@@ -213,7 +207,6 @@ begin
     ff2_set <= KBD_CLK_i nand ff2_n_q;
   end process;
 
-
   -- INTENTIONAL LATCH: this copies the real VT100 keyboard, where the scan
   -- counter's clock is gated by a latch. While THRE is high, clk_counter
   -- follows KBD_CLK_i. When THRE goes low it holds its last level, which
@@ -271,37 +264,8 @@ begin
   scan_request <= rd(6);
   beep <= rd(7);
   LEDs <= line_act & local & l1 & l2 & l3 & l4;
-  -- DB_0_o  <= data_out;
 
-  --        kbd_wr_proc:  process(clk_i)
-  --        begin
-  --        if rising_edge(clk_i) then
-  --            -- Συγχρονισμός clk1
-  --            n_kbd_wr_rrr <= n_kbd_wr_rr;
-  --            n_kbd_wr_rr  <= n_kbd_wr_r;
-  --            n_kbd_wr_r   <= BV2_KBD_WR_L_i;
-  --        end if;
-  --        end process kbd_wr_proc;
-  -- Ανίχνευση Ακμής (Falling Edge Detection)
-  --        n_kbd_wr_ne  <= n_kbd_wr_rrr and (not n_kbd_wr_rr);
-  --
-  --  kbd_proc: process(clk_i,n_kbd_wr_ne,data_processed)
-  --      variable TMP: std_ulogic := '0';
-  --      variable DTMP: std_ulogic_vector(7 downto 0) := (others => '0');
-  --  begin
-  --  if(rising_edge(clk_i)) then
-  --      if(n_kbd_wr_ne) then
-  --        DTMP := DO_0_i;
-  --        TMP := '1';
-  --      else
-  --        TMP := '0';
-  --      end if;
-  --      data_in <= DTMP;
-  --      data_avail <= TMP;
-  --          end if;
-  --  end process kbd_proc;
   -----------------------------
-
 
   -- Key Down: the switch matrix. Address 0x7F is hard-wired down (end of
   -- scan); keys held on the PS/2 keyboard and the test button (address
@@ -323,8 +287,6 @@ begin
   begin
     if (rising_edge(clk_i)) then
       DEBUG(8) <= ps2_code_new;
-    --    DEBUG(7 downto 0) <= DO_0_i;
-    --    DEBUG(31 downto 8) <= (others => '0');
     end if;
   end process debug_proc;
 

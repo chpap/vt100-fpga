@@ -54,9 +54,6 @@ begin
     end if;
   end process;
 
-  -- counter <= counter_r_reg + counter_f_reg;
   counter <= std_ulogic_vector((unsigned(counter_r_reg) + unsigned(counter_f_reg)) mod N);
-  --   if counter <= std_ulogic_vector((unsigned(counter_r_reg) + unsigned(counter_f_reg)) mod N);
   clk_o <= '0' when counter = "0000" else '1';
--- clk_o <= clk_div;
 end behavior;

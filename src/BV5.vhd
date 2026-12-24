@@ -16,10 +16,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use ieee.std_logic_unsigned.all;
-use work.dc0112_pkg.all;
-library IEEE;
-use IEEE.STD_LOGIC_1164.ALL;
-use IEEE.NUMERIC_STD.ALL;
 
 entity global_addr_counter is
   Port (
@@ -125,7 +121,6 @@ entity BV5 is
     DEBUG                : out std_ulogic_vector(31 downto 0)
   );
 
-
 end BV5;
 architecture rtl of BV5 is
   component global_addr_counter is
@@ -140,7 +135,6 @@ architecture rtl of BV5 is
 
   signal addr_counter       : std_ulogic_vector(11 downto 0);
   signal addr_counter_in    : std_ulogic_vector(11 downto 0);
-  signal line_buffer        : std_ulogic_vector(7 downto 0) := (others => '0');
   signal screen_ram_latch   : std_ulogic_vector(7 downto 0) := (others => '0');
   signal char_gen_latch     : std_ulogic_vector(7 downto 0) := (others => '0');
   signal char_gen_latch_in  : std_ulogic_vector(7 downto 0);
@@ -153,7 +147,6 @@ architecture rtl of BV5 is
   signal lbuf_data_out      : std_ulogic_vector(7 downto 0);
   signal addr_latch_in      : std_ulogic_vector(15 downto 0) := (others => '0');
   signal addr_latch_out     : std_ulogic_vector(15 downto 0) := (others => '0');
-  signal A0_H               : std_ulogic_vector(15 downto 0) := (others => '1');
   signal SR                 : std_ulogic;
 
 begin
@@ -186,22 +179,6 @@ begin
       char_gen_latch <= char_gen_latch_in;
     end if;
   end process LATCH_PROC;
-
-  --   ls273_screen: ls273
-  --  port map (
-  --    data_i => DO_0_i,
-  --    data_o => screen_ram_latch,
-  --    clk_i => BV4_CHAR_CLK_H_i,
-  --    n_clr_i => '1'
-  --  );
-  --   ls273_char: ls273
-  --  port map (
-  --    data_i => char_gen_latch_in,
-  --    data_o => char_gen_latch,
-  --    clk_i => BV4_CHAR_CLK_H_i,
-  --    n_clr_i => '1'
-  --  );
-
 
   A0_H_o <= addr_latch_out when BV4_DMA_ENA_L_i = '0' else (others => 'U');
 
@@ -290,7 +267,6 @@ begin
     end if;
   end process addr_latch_buf_proc;
 
-  --
   -------------
   ---- TERMINATOR DETECT
   BV5_TERM_L_o <= nand char_gen_address(10 downto 4);
@@ -315,7 +291,5 @@ begin
   char_gen_latch_in <= lbuf_data_out when (BV4_HOLD_REQ_H_i = '0') -- Output Disable <= 1 TODO check polarities?
                        else screen_ram_latch when (BV4_DMA_ENA_L_i = '0') -- buffer en1 and 2 <= 0
                        else (others => 'U');
-
-
 
 end rtl;

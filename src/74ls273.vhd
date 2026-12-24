@@ -16,8 +16,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use ieee.std_logic_unsigned.all;
--- use work.xilinx_block_ram_pkg.all;
-
 
 entity ls273 is
   port (
@@ -28,7 +26,6 @@ entity ls273 is
     n_clr_i : in  std_logic := '1'
   );
 end ls273;
-
 
 architecture syn of ls273 is
 -- component generics

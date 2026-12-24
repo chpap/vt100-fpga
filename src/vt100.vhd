@@ -19,46 +19,19 @@ use work.vt100_pkg.all;
 
 architecture rtl of vt100 is
 
-  signal n_vid_wr    : std_ulogic := '1';
   signal DO_0        : std_ulogic_vector(7 downto 0);
   signal DB_0        : std_ulogic_vector(7 downto 0);
   signal BV2_DB      : std_ulogic_vector(7 downto 0);
   signal AVO_DB      : std_ulogic_vector(7 downto 0);
   signal AVO_DB_EN_L : std_ulogic;
-  signal DV_0        : std_ulogic_vector(7 downto 0);
   signal A0_H        : std_ulogic_vector(15 downto 0);
   signal AC0_H       : std_ulogic_vector(15 downto 0);
   signal AV0_H       : std_ulogic_vector(15 downto 0);
 
-  signal LBA        : std_ulogic_vector(7 downto 0);
-  signal n_hdrive   : std_ulogic;
-  signal hblank     : std_ulogic;
-  signal vrst       : std_ulogic;
-  signal vdrive     : std_ulogic;
-  signal comp_sync  : std_ulogic;
-  signal addr_count : std_ulogic;
+  signal LBA  : std_ulogic_vector(7 downto 0);
+  signal rxd0 : std_ulogic;
+  signal txd0 : std_ulogic;
 
-  signal data        : std_ulogic_vector(3 downto 0);
-  signal n_vid_w2    : std_ulogic;
-  signal vf_intr     : std_ulogic;
-  signal revvid      : std_ulogic;
-  signal d_h         : std_ulogic;
-  signal d_l         : std_ulogic;
-  signal scan_cnt    : std_ulogic_vector(3 downto 0);
-  signal vid1out     : std_ulogic;
-  signal vid2out     : std_ulogic;
-  signal term        : std_ulogic;
-  signal n_underline : std_ulogic;
-  signal n_blink     : std_ulogic;
-  signal n_bold      : std_ulogic;
-  signal vid_in      : std_ulogic;
-  signal rxd0        : std_ulogic;
-  signal txd0        : std_ulogic;
-
-  signal n_wr_o : std_ulogic;
-
-  signal clk_f1               : std_ulogic;
-  signal clk_f2               : std_ulogic;
   signal BV1_BLINK_L          : std_ulogic;
   signal BV1_UNDERLINE_L      : std_ulogic;
   signal BV1_BOLD_L           : std_ulogic;
@@ -350,26 +323,15 @@ begin
     );
 
   BV6_RESET_L <= not BV6_RESET_H;
-  ------ ADDRESS MUX
+  -- address mux: DMA or CPU
   A0_H <= AV0_H when BV4_DMA_ENA_L = '0' else AC0_H;
-  ------DATA MUX
   -- memory read data, for the CPU and for DMA: AVO RAM or BV2
   DB_0 <= AVO_DB when AVO_DB_EN_L = '0' else BV2_DB;
-  -- DV_0 <= DB_0 when BV6_HLDA_H = '1'  else (others=>'1');
   --------------------------------
   led_o(0) <= not BV4_CHAR_CLK_H;
-  -- led_o(0) <= not BV4_VERT_RESET_H;
-  -- led_o(1) <= A0_H(3);
   led_o(1) <= debug_bv6(8);
-  -- led_o(7 downto 1) <= debug(7 downto 1);
-  -- debug_o(15 downto 8) <= DO_0;
-  -- debug_o(7 downto 0) <= DB_0;
-  -- debug_o(31 downto 16)<= A0_H;
-  -- debug_o(15 downto 0) <= debug_bv5(15 downto 0);
-  -- debug_o(31 downto 16) <= debug_bv6(15 downto 0);
   debug_o <= debug_bv6;
 
-  -- debug_o <= AV0_H & AC0_H;
   videor_o <= J9_COMP;
   videog_o <= J9_COMP;
   videob_o <= J9_COMP;
@@ -388,5 +350,4 @@ begin
 
   txd0_o <= txd0;
   dot_clock_o <= BV4_DOT_CLK_H;
--- dot_clock_o <= BV4_HORIZ_DRIVE_L;
 end;

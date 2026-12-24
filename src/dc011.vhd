@@ -18,21 +18,18 @@ use ieee.numeric_std.all;
 use ieee.math_real.all;
 use work.dc0112_pkg.all;
 
-
-
 architecture behaviour of dc011 is
-  signal hcdiv_out                                  : std_ulogic_vector(8 downto 0);
-  signal vcdiv_out                                  : std_ulogic_vector(9 downto 0);
-  signal dot_div                                    : std_ulogic_vector(3 downto 0);
-  signal clk80                                      : std_ulogic;
-  signal comp_sync                                  : std_ulogic := '0';
-  signal clk1_r, clk1_rr, clk1_rrr                  : std_ulogic := '0';
-  signal clk2_r, clk2_rr, clk2_rrr                  : std_ulogic := '0';
-  signal en_hold_req, en_addr_cnt_on, addr_cnt_mask : std_ulogic := '0';
-  signal addr_cnt_on                                : std_ulogic := '0';
-  signal clk80_half                                 : std_ulogic;
-  signal clk132_half                                : std_ulogic := '0';
-  signal resync132                                  : std_ulogic := '0';
+  signal hcdiv_out                     : std_ulogic_vector(8 downto 0);
+  signal vcdiv_out                     : std_ulogic_vector(9 downto 0);
+  signal dot_div                       : std_ulogic_vector(3 downto 0);
+  signal clk80                         : std_ulogic;
+  signal comp_sync                     : std_ulogic := '0';
+  signal clk1_r, clk1_rr, clk1_rrr     : std_ulogic := '0';
+  signal en_addr_cnt_on, addr_cnt_mask : std_ulogic := '0';
+  signal addr_cnt_on                   : std_ulogic := '0';
+  signal clk80_half                    : std_ulogic;
+  signal clk132_half                   : std_ulogic := '0';
+  signal resync132                     : std_ulogic := '0';
   -- horizontal count in the middle of HORIZ BLANK (first character of a
   -- group, same count in both column modes) where the double-width dividers
   -- are aligned with the scan
@@ -44,7 +41,6 @@ architecture behaviour of dc011 is
   signal interlaced            : std_ulogic := '0';
   signal hertz60               : std_ulogic := '1';
   signal reset_count           : std_ulogic := '0';
-  signal reset_count2          : std_ulogic := '0';
   signal dw_hold               : std_ulogic := '0';
   signal acnt_phase            : std_ulogic := '0';
   signal clk_hf                : std_ulogic;
@@ -55,8 +51,6 @@ architecture behaviour of dc011 is
   signal vsr_ld_double_delayed : std_ulogic;
   signal vsr_ld_single         : std_ulogic;
   signal vsr_ld_single_delayed : std_ulogic;
-  signal vsr_ld_tmp_l          : std_ulogic := '0';
-  signal vsr_ld_tmp_h          : std_ulogic := '0';
   signal n_vrst                : std_ulogic := '1';
   signal vrst_pos, vrst_win    : std_ulogic;
   signal vrst_pos_r            : std_ulogic := '0';
@@ -92,7 +86,7 @@ begin
   -- 80-column dot clock (16.05 MHz). It used to be made here from clk24_i
   -- with NtoM_divider (3/2), which decodes two counters clocked on opposite
   -- edges in logic and can glitch on an FPGA. It now comes from the MMCM
-  -- (clk_mmcme2.vhd) as a real clock, phase-aligned with clk24_i.
+  -- (clk_dot_mmcm.vhd) as a real clock, phase-aligned with clk24_i.
   clk80 <= clk16_i;
   -- The dot counter and the horizontal counter's output delays run on the
   -- single-width dot clock in every mode. On double-width lines dot_clock
@@ -402,20 +396,12 @@ begin
       clk1_rr  <= clk1_r;
       clk1_r   <= addr_cnt_on;
 
-      -- Συγχρονισμός clk2
-      clk2_rrr <= clk2_rr;
-      clk2_rr  <= clk2_r;
-      clk2_r   <= hold_req;
-
     end if;
   end process;
 
   -- Ανίχνευση Ανερχόμενης Ακμής (Rising Edge Detection)
-  -- en_n_addr <= clk1_rr and (not clk1_rrr);
   en_addr_cnt_on <= clk1_rr and (not clk1_rrr);
-  -- Ανίχνευση Ακμής (Falling Edge Detection)
-  en_hold_req <= clk2_rrr and (not clk2_rr);
-  -- en_vrst <= clk2_rrr and (not clk2_rr);
+
   process (clk_i, en_addr_cnt_on, hold_req)
   begin
     if (hold_req = '0') then
@@ -451,10 +437,6 @@ begin
   end process acnt_phase_proc;
 
   addr_count_o <= char_clk or not addr_cnt_mask or (double_width and not acnt_phase);
--- addr_count_o <= ( ( char_clk and not hblank and hold_req )  or (hblank and not addr_cnt_on) or vrst_o) ;
--- addr_count_o <=   ((addr_cnt_on or  hold_req) and (char_clk  )) when double_width = '0'
---        else  ((addr_cnt_on or  hold_req) and (char_clk  and   (not hblank) and char_clk_half));
-----  TODO check timingsO
 
 end architecture;
 

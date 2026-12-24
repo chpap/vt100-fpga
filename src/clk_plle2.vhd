@@ -64,7 +64,6 @@ architecture rtl of clk_plle2 is
     );
   end component;
 
-
   signal clk_fb          : std_logic;
   signal clk0_unbuffered : std_logic;
   signal clk1_unbuffered : std_logic;
@@ -103,10 +102,6 @@ begin
       PWRDWN   => '0'
     );
 
-  --    clk_100 <= clk0_unbuffered;
-  --    clk_24_88 <= clk1_unbuffered;
-  --    clk_24_07<= clk2_unbuffered;
-  --    clk_6_25 <= clk3_unbuffered;
   bufg_clk0 : BUFG
     port map (
       I => clk0_unbuffered,

@@ -18,16 +18,13 @@ use ieee.numeric_std.all;
 use ieee.math_real.all;
 use work.dc0112_pkg.all;
 
-
-
 architecture rtl of dot_counter is
-  signal counter          : std_ulogic_vector(3 downto 0) := (others => '0');
+  signal counter      : std_ulogic_vector(3 downto 0) := (others => '0');
   type ctdata is array(0 to 1) of std_ulogic_vector(3 downto 0);
-  signal counter_prev     : ctdata := (others => (others => '0'));
-  signal char_clk_delayed : std_ulogic_vector(1 downto 0) := "00";
-  signal maxcount         : integer range 1 to 10 := 10;
-  signal write_lb         : std_ulogic := '0';
-  signal char_clk         : std_ulogic := '1';
+  signal counter_prev : ctdata := (others => (others => '0'));
+  signal maxcount     : integer range 1 to 10 := 10;
+  signal write_lb     : std_ulogic := '0';
+  signal char_clk     : std_ulogic := '1';
 begin
   maxcount <= 10 when mode80_i = '1' else 9;
 

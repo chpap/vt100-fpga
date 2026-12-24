@@ -122,7 +122,6 @@ architecture rtl of clk_mmcme2 is
   signal clk_fb_out : std_logic;
   signal clk_fb_in  : std_logic;
 
-  -- signal clk_fb : std_logic;
   signal clk0_unbuffered : std_logic;
   signal clk1_unbuffered : std_logic;
   signal clk2_unbuffered : std_logic;
@@ -261,32 +260,5 @@ begin
 -- CLKOUT2 = 800 / 33  = 24.24 MHz (Πλησιέστερο στο 24.0734)
 -- CLKOUT3 = 800 / 128 = 6.25 MHz (Το χαμηλότερο δυνατό για PLL: DIV=128)
 
--- Instantiation του αντικειμένου
---    pll_inst : PLLE2_ADV
---    generic map (
---        CLKIN1_PERIOD  => 10.0,   -- 100 MHz input
---        CLKFBOUT_MULT  => 8,      -- VCO = 800 MHz
---        DIVCLK_DIVIDE  => 1,
---        CLKOUT0_DIVIDE => 8,      -- 100 MHz
---        CLKOUT1_DIVIDE => 32,     -- ~25 MHz
---        CLKOUT2_DIVIDE => 33,     -- ~24.24 MHz
---        CLKOUT3_DIVIDE => 128     -- 6.25 MHz
---    )
---    port map (
---        CLKIN1   => clk_in,
---        CLKFBIN  => clk_fb,
---        CLKFBOUT => clk_fb,
---        CLKOUT0  => clk0_unbuffered,
---        CLKOUT1  => clk1_unbuffered,
---        CLKOUT2  => clk2_unbuffered,
---        CLKOUT3  => clk3_unbuffered,
---        LOCKED   => locked,
---        RST      => reset,
---        PWRDWN   => '0'
---    );
---    clk_100 <= clk0_unbuffered;
---    clk_24_88 <= clk1_unbuffered;
---    clk_24_07<= clk2_unbuffered;
---    clk_6_25 <= clk3_unbuffered;
 end architecture;
 

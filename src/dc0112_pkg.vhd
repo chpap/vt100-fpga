@@ -18,19 +18,6 @@ use ieee.numeric_std.all;
 use ieee.math_real.all;
 package dc0112_pkg is
 
-  function reverse_vector (a: in std_ulogic_vector) return std_ulogic_vector;
-  function test_equal (a: in std_ulogic_vector;b: in std_ulogic_vector) return boolean;
-  -- function getMatSize (dim: integer) return integer;
-  -- attribute foreign of getMatSize : function is "VHPIDIRECT getMatSize";
-
-  -- type matrix_t is array (0 to getMatSize(0)-1, 0 to getMatSize(1)-1) of real;
-  -- type matrix_acc_t is access matrix_t;
-
-  -- impure function getMatPointer return matrix_acc_t;
-  -- attribute foreign of getMatPointer : function is "VHPIDIRECT getMatPointer";
-
-  -- shared variable matrix: matrix_acc_t := getMatPointer;
-
   ---------------------------------------------------------------------------
   -- DC011 vertical timing, one set of constants per display mode.
   --
@@ -158,45 +145,6 @@ package dc0112_pkg is
     );
   end component;
 
-  component static_clk_divider is
-    generic (
-      -- frequency divisor, <o_clk_freq>=<i_clk_freq>/g_FREQ_DIV
-      g_FREQ_DIV : integer range 2 to integer'high := 5
-    );
-    port (
-      n_clk_i : in  std_ulogic; -- input clock signal
-      i_rst   : in  std_ulogic; -- reset signal
-      o_clk   : out std_ulogic  -- final output clock
-    );
-  end component;
-
-  component clk_divider is
-    generic (
-      g_FREQ_DIV_MAX : integer := 10; --  maximum available frequency divisor value
-      BIT_WIDTH      : integer := 4
-    );
-    port (
-      i_clk : in  std_ulogic; -- input clock signal
-      i_rst : in  std_ulogic; -- reset signal
-      -- i_clk frequency is divided by value of this number, <o_clk_freq>=<i_clk_freq>/i_freq_div
-      i_freq_div : in  positive range 1 to g_FREQ_DIV_MAX;
-      o_counter  : out std_ulogic_vector(BIT_WIDTH - 1 downto 0);
-      o_clk      : out std_ulogic -- final output clock
-    );
-  end component;
-
-  component onetoN_divider is
-    generic (
-      N : integer
-    );
-    port (
-      rst_i       : in  std_ulogic;
-      clk_i       : in  std_ulogic;
-      modulus_sel : in  std_ulogic;
-      clk_o       : out std_ulogic
-    );
-  end component;
-
   component NtoM_divider is
     generic (
       N : integer range 1 to 15;
@@ -221,30 +169,6 @@ package dc0112_pkg is
       hcdiv_i       : in  std_ulogic_vector(8 downto 0);
       dot_div_i     : in  std_ulogic_vector(3 downto 0);
       comp_sync_o   : out std_ulogic
-    );
-  end component;
-
-  component counter10b_ripple is
-    generic (
-      COUNTBITS   : positive; -- maximum available frequency divisor value
-      g_MAX_COUNT : positive
-    );
-    port (
-      i_clk     : in  std_ulogic; -- input clock signal
-      i_rst     : in  std_ulogic; -- reset signal
-      o_counter : out std_ulogic_vector(COUNTBITS - 1 downto 0)
-    );
-  end component;
-
-  component counter10b_fast is
-    generic (
-      COUNTBITS   : positive; -- maximum available frequency divisor value
-      g_MAX_COUNT : positive
-    );
-    port (
-      i_clk     : in  std_ulogic; -- input clock signal
-      i_rst     : in  std_ulogic; -- reset signal
-      o_counter : out std_ulogic_vector(COUNTBITS - 1 downto 0)
     );
   end component;
 
@@ -538,44 +462,6 @@ end entity SR_FF_p_r;
 ------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
-entity onetoN_divider is
-  generic (
-    N : integer
-  );
-  port (
-    rst_i       : in  std_ulogic;
-    clk_i       : in  std_ulogic;
-    modulus_sel : in  std_ulogic; -- 1 divide by N.5
-    clk_o       : out std_ulogic
-  );
-end onetoN_divider;
-------------------------------------------------------------------------
-library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use ieee.math_real.all;
-entity clk_divider is
-  generic (
-    g_FREQ_DIV_MAX : integer := 10; -- maximum available frequency divisor value
-    BIT_WIDTH      : integer := 4
-  );
-  port (
-    i_clk : in  std_ulogic; -- input clock signal
-    i_rst : in  std_ulogic; -- reset signal
-
-    -- i_clk frequency is divided by value of this number, <o_clk_freq>=<i_clk_freq>/i_freq_div
-    -- i_freq_div : in  integer range 1 to g_FREQ_DIV_MAX;
-    i_freq_div : positive range 1 to g_FREQ_DIV_MAX;
-    o_counter  : out std_ulogic_vector(BIT_WIDTH - 1 downto 0);
-    o_clk      : out std_ulogic -- final output clock;
-  );
-end entity clk_divider;
-
-------------------------------------------------------------------------
-library ieee;
-use ieee.std_logic_1164.all;
 entity reg is
   generic (
     WIDTH : positive
@@ -674,20 +560,6 @@ end entity vtiming;
 ------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
-entity static_clk_divider is
-  generic (
-    -- frequency divisor, <o_clk_freq>=<i_clk_freq>/g_FREQ_DIV
-    g_FREQ_DIV : integer range 2 to integer'high := 5
-  );
-  port (
-    n_clk_i : in  std_ulogic; -- input clock signal
-    i_rst   : in  std_ulogic; -- reset signal
-    o_clk   : out std_ulogic  -- final output clock
-  );
-end entity static_clk_divider;
-------------------------------------------------------------------------
-library ieee;
-use ieee.std_logic_1164.all;
 entity vt100 is
   generic (
     -- frequency of clk100_i, the system clock (100 MHz on the Nexys A7,
@@ -752,36 +624,4 @@ package body dc0112_pkg is
     return unsigned(count) >= first and unsigned(count) <= last;
   end function;
 
-  ------------------------------------------------------------------------
-  -- function getMatSize (dim: integer) return integer is
-  -- begin report "VHPIDIRECT getMatSize" severity failure; end;
-
-  -- impure function getMatPointer return matrix_acc_t is
-  -- begin report "VHPIDIRECT getMatPointer" severity failure; end;
-
-  function test_equal (a: in std_ulogic_vector;b: in std_ulogic_vector)
-  return boolean is
-    variable result : boolean := false;
-    variable tmp_result : std_ulogic := '0';
-    alias aa: std_ulogic_vector(a'REVERSE_RANGE) is a;
-  begin
-    for i in a'RANGE loop
-      tmp_result := tmp_result and (a(i) xor b(i));
-    end loop;
-    if tmp_result = '1' then
-      result := true;
-    end if;
-    return result;
-  end; -- convert string to list of gates
-
-  function reverse_vector (a: in std_ulogic_vector)
-  return std_ulogic_vector is
-    variable result : std_ulogic_vector(a'RANGE);
-    alias aa: std_ulogic_vector(a'REVERSE_RANGE) is a;
-  begin
-    for i in aa'RANGE loop
-      result(i) := aa(i);
-    end loop;
-    return result;
-  end; -- function reverse_any_vector
 end package body dc0112_pkg;

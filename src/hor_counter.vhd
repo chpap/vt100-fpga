@@ -18,7 +18,6 @@ use ieee.numeric_std.all;
 use ieee.math_real.all;
 use work.dc0112_pkg.all;
 
-
 entity hor_counter is
   port (
     char_clk_i  : in  std_ulogic; -- input clock signal
@@ -31,7 +30,6 @@ entity hor_counter is
     LBA_o       : out std_ulogic_vector(7 downto 0)
   );
 end entity hor_counter;
-
 
 architecture rtl of hor_counter is
   signal div1     : std_ulogic_vector(2 downto 0) := (others => '0');
@@ -47,7 +45,6 @@ begin
   div1_proc : process (char_clk_i)
   begin
     if (rising_edge(char_clk_i)) then
-      -- if(div2_tmp = std_ulogic_vector(to_unsigned(17-1,4))) then
       if (mode80_i = '1' and div1(1) = '1') or (mode80_i = '0' and div1(2) = '1') then -- when div1 gets to 3 or 5
         div1 <= (others => '0');
         div1_out <= '1';
@@ -61,7 +58,6 @@ begin
   div2_proc : process (div1_out)
   begin
     if (rising_edge(div1_out)) then
-      -- if(div2 = std_ulogic_vector(to_unsigned(17-1,4))) then
       if (div2(4) = '1') then -- when div2 gets to 16
         div2 <= (others => '0');
         div2_out <= '1';
@@ -91,10 +87,9 @@ begin
       WIDTH  => 9
     )
     port map (
-      clk => clk_delay_i,
-      rst => rst_i,
-      en  => '1',
-      -- input => ""&char_clk_tmp,
+      clk    => clk_delay_i,
+      rst    => rst_i,
+      en     => '1',
       input  => div3(0) & div2 & div1,
       output => div_o
     );

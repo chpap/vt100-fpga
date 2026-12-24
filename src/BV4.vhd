@@ -66,7 +66,6 @@ begin
 
 end rtl;
 
-
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -125,7 +124,6 @@ entity BV4 is
 
 end BV4;
 architecture rtl of BV4 is
-  signal LBA                 : std_ulogic_vector(7 downto 0);
   signal BV4_VERT_FREQ_INT_H : std_ulogic;
   signal BV4_HORIZ_DRIVE_L   : std_ulogic;
   signal BV4_VERT_DRIVE_H    : std_ulogic;
@@ -220,7 +218,6 @@ begin
   -- approximation of video analog circuit
   J9_COMP_o <= ((V2 and BV4_VERT_BLANK_L_o) &
     (V1 and BV4_VERT_BLANK_L_o) & '1' & '1') and  BV4_COMP_SYNC_L_o;
-  -- J9_COMP_o <= "0001" and BV4_COMP_SYNC_L_o;
   AD_LUT_32x10_INST : AD_LUT_32x10
     port map (
       address  => (DA),
@@ -244,7 +241,6 @@ begin
   -- SYNC 1.2k  --v1 1.8  v2 1.1
   -- v1  180 / 1.8k = 0.1  - csync 180 / 720 = 0.25
   -- v2  180 / 1.1k = 0.16  -cs 180 / 570 = 0.315   v1 + v2 180 / 680 = 0.265 - cs 180 /435 = 0.41
-  -- DEBUG(2) <= BV4_DOT_CLK_H_o;
   DEBUG(7 downto 0) <= LBA_o;
   DEBUG(8) <= BV4_DOT_CLK_H_o;
 end rtl;

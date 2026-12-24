@@ -241,7 +241,6 @@ begin
           BV3_DB_i when BV3_DB_EN_L_i = '0' else  -- 8251 (00h/01h), modem buffer (22h)
           (others => '0');
 
-  -- DEBUG <= DB_0_i & DO_0_o & A0_H_o;
   DEBUG(15 downto 0) <= debug_kb(15 downto 0);
   DEBUG(23 downto 16) <= D_KB_UART;
   DEBUG(24) <= BV2_KBD_RD_L_i;
