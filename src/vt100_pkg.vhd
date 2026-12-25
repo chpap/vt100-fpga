@@ -321,7 +321,8 @@ package vt100_pkg is
 
   component AVO is
     generic (
-      EXT_RAM : boolean := false
+      EXT_RAM  : boolean := false;
+      ROM_FILE : string  := "../roms/avo.rom.hex"
     );
     port (
       clk_i                  : in  std_ulogic;

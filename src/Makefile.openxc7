@@ -43,7 +43,7 @@ include sources.mk
 VHDL_SOURCES    = $(VT100_VHDL_SOURCES) top_vt100.vhd
 VERILOG_SOURCES = $(CPU_VERILOG_SOURCES)
 # Read by bootrom.vhd / fontrom.vhd during elaboration (paths set in BV2/BV5).
-ROM_FILES       = ../roms/vt100.rom.hex ../roms/character_rom.hex
+ROM_FILES       = ../roms/vt100.rom.hex ../roms/avo.rom.hex ../roms/character_rom.hex
 
 # --latches: the design has intentional transparent latches that copy the real
 # VT100 hardware (TR1602.vhd control register, kb_uart.vhd LATCH1).

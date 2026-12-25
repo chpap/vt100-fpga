@@ -91,6 +91,9 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
   in turn. If the SRAM does not work, the firmware's power-up test fails the
   AVO and the terminal starts without it (no attributes, 14 lines in 132
   columns).
+* AVO program ROM (`roms/avo.rom.hex`, 8K at 8000-9FFF): the file is all zeros
+  and yosys removes such a ROM. With real contents it needs 16 block RAMs and
+  the build stops, because none is free.
 * `bufgmux_ice40.vhd`: the iCE40 has no clock multiplexer, so the 80/132
   column dot clock switch is a glitch-free mux in fabric.
 * `fontrom_sync.vhd`: iCE40 block RAM reads are synchronous, so the
