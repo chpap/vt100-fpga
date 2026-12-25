@@ -25,8 +25,18 @@
 --   latch (E5, E9), with the same clocks, so that the attributes stay in step
 --   with the characters.
 -- * ADVANCED VIDEO L tied to ground: the firmware reads it in the flag buffer.
--- The four program ROM sockets (E8, E13, E17, E21) are empty, as on a plain
--- VT100 (variation -00, all switches off), so MEM DISABLE L stays high.
+-- * 8K x 8 program ROM: the four 2K sockets E21, E17, E13 and E8, from the
+--   first 2K of ROM_FILE to the last. MEM DISABLE L turns BV2's memory off
+--   while the CPU addresses it. The VT100 firmware never does.
+--
+-- Switches ('1' = on). The board decodes two 8K areas, 8000-9FFF and
+-- A000-BFFF. E19-2 or E19-3 gives the first or the second one to a single 8K
+-- ROM (EN PATCH ROM L); the 2K sockets answer in the other. That 8K ROM is
+-- not fitted and reads as ones.
+--   E19-3 on: 2K sockets at 8000-9FFF, as on the VT132 (variation -02)
+--   E19-2 on: 2K sockets at A000-BFFF
+--   E19-8 on: E21 also replaces the main ROM at 0000-07FF (variation -01).
+--             Not with a ROM of zeros: the terminal would not start.
 --
 -- EXT_RAM = false: both RAMs are block RAM in here. EXT_RAM = true: they are
 -- outside, on the RAM_* ports (the iCE40 build keeps them in the board's
@@ -40,7 +50,8 @@ use work.dc0112_pkg.all;
 
 entity AVO is
   generic (
-    EXT_RAM : boolean := false
+    EXT_RAM  : boolean := false;
+    ROM_FILE : string  := "../roms/avo.rom.hex"
   );
   port (
     clk_i                  : in  std_ulogic;
@@ -88,10 +99,34 @@ architecture rtl of AVO is
   signal att_ram_latch  : std_ulogic_vector(3 downto 0) := (others => '1');  -- E5, D1-D4
   signal att_char_latch : std_ulogic_vector(3 downto 0) := (others => '1');  -- E5, D5-D8
   signal lbuf_q         : std_ulogic_vector(3 downto 0);
+  signal area_0000      : std_ulogic;                      -- 0000-1FFF (E12, Y0)
+  signal area_8000      : std_ulogic;                      -- 8000-9FFF (E12, Y4)
+  signal area_A000      : std_ulogic;                      -- A000-BFFF (E12, Y5)
+  signal rom_8k_en      : std_ulogic;                      -- 8K ROM EN L, inverted
+  signal mem_disable    : std_ulogic;                      -- MEM DISABLE L, inverted
+  signal rom_q          : std_logic_vector(7 downto 0);
 begin
   BV1_ADVANCED_VIDEO_L_o <= '0';
-  BV1_MEM_DISABLE_L_o <= '1';
-  AVO_EN_PATCH_ROM_L_o <= '1';
+
+  -- Program ROM decoding (E12, E24, E16)
+  area_0000 <= '1' when A0_H_i(15 downto 13) = "000" else '0';
+  area_8000 <= '1' when A0_H_i(15 downto 13) = "100" else '0';
+  area_A000 <= '1' when A0_H_i(15 downto 13) = "101" else '0';
+  rom_8k_en <= (area_8000 and AVO_SW_E19_2_i) or (area_A000 and AVO_SW_E19_3_i);
+  mem_disable <= area_8000 or area_A000 or
+                 (area_0000 and AVO_SW_E19_8_i and not A0_H_i(12) and not A0_H_i(11));
+  BV1_MEM_DISABLE_L_o <= not mem_disable;
+  AVO_EN_PATCH_ROM_L_o <= BV6_MEM_RD_L_i or not rom_8k_en;
+
+  ROM_INST : bootrom
+    generic map (
+      BOOTROM_FILE => ROM_FILE
+    )
+    port map (
+      addr_i => std_logic_vector(A0_H_i(12 downto 0)),
+      clk    => clk_i,
+      data_o => rom_q
+    );
 
   -- CPU side. BV2's decoder makes both selects from MEM RD L / MEM WR L.
   sel_scr_L <= '0' when BV2_SEL_8_12K_L_i = '0' and A0_H_i(11 downto 10) = "11" else '1';
@@ -100,8 +135,11 @@ begin
 
   -- The attribute RAM is 4 bits wide; D7-D4 are not driven on the real
   -- board and read as ones here. The firmware ignores them.
-  DB_0_o <= scr_q when sel_scr_L = '0' else "1111" & att_q;
-  DB_EN_L_o <= BV6_MEM_RD_L_i or (sel_scr_L and BV2_SEL_ATT_RAM_L_i);
+  DB_0_o <= x"FF" when rom_8k_en = '1' else
+            std_ulogic_vector(rom_q) when mem_disable = '1' else
+            scr_q when sel_scr_L = '0' else
+            "1111" & att_q;
+  DB_EN_L_o <= BV6_MEM_RD_L_i or (not mem_disable and sel_scr_L and BV2_SEL_ATT_RAM_L_i);
 
   RAM_A_o <= A0_H_i(11 downto 0);
   RAM_D_o <= DO_0_i;

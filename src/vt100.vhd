@@ -311,7 +311,7 @@ begin
       BV1_BOLD_L_o           => BV1_BOLD_L,
       BV1_UNDERLINE_L_o      => BV1_UNDERLINE_L,
       AVO_SW_E19_2_i         => '0',
-      AVO_SW_E19_3_i         => '0',
+      AVO_SW_E19_3_i         => '1', -- program ROM at 8000-9FFF, see AVO.vhd
       AVO_SW_E19_8_i         => '0',
       RAM_A_o                => avo_a_o,
       RAM_D_o                => avo_d_o,

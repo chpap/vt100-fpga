@@ -23,7 +23,7 @@ Everything is built from `src/`.
 | `BV4.vhd` | Video timing: DC011 and DC012, DMA request, video mixing |
 | `BV5.vhd` | Video data: DMA address counter, line buffer, character ROM, shift register |
 | `BV6.vhd` | CPU, interrupts, data bus mux, keyboard interface (`kb_uart.vhd`, `TR1602.vhd`) |
-| `AVO.vhd` | Advanced Video Option: extra screen RAM and character attributes |
+| `AVO.vhd` | Advanced Video Option: extra screen RAM, character attributes, program ROM (`avo.rom.hex`, zeros for now) |
 | `dc011.vhd` | Timing chip: `dot_counter`, `hor_counter`, `ver_counter`, `htiming`, `vtiming`, `comp_sync_gen` |
 | `dc012.vhd` | Control chip: scan counters, scrolling, HOLD REQUEST, attributes |
 | `scan_doubler.vhd` | 15.7 kHz video to 31.5 kHz VGA |
@@ -103,6 +103,7 @@ Yosys (iCE40 and openXC7):
 - No `inout` or `'Z'` on inputs such as the PS/2 pins: yosys ties them to a constant.
 - GHDL needs `--latches`, for the latches copied from the TR1602 and the keyboard.
 - The iCE40 block RAM is full (32 of 32). New memory goes in the external SRAM.
+  The AVO program ROM only fits while `avo.rom.hex` is all zeros: yosys removes it.
 
 ## Style
 

@@ -17,6 +17,7 @@
 --
 -- 1. The firmware's RAM test pattern (0, AA, 55) over 2000-3FFF, all 8 bits
 --    of the screen RAM and the low 4 of the attribute RAM.
+--    Then the program ROM at 8000-9FFF, and that writes there stay out of the RAM.
 -- 2. 24 lines of 132 (COLS132 = 1) or 80 columns with their terminators and
 --    pseudo-random attributes. In 132 columns lines 20-23 are above 2BFF,
 --    in the AVO's screen RAM.
@@ -118,6 +119,7 @@ begin
   cpu: process
     variable e : std_ulogic_vector(7 downto 0);
     variable errors : integer := 0;
+    variable ROM : bootrom_type := init_bootrom_hex("../roms/vt100.rom.hex");
     procedure start is
     begin
       loop
@@ -153,6 +155,23 @@ begin
       cpu_rd_l <= '1'; wait until rising_edge(clk);
       cpu_busy <= false;
     end procedure;
+    -- en_l: '0' if the AVO must drive the bus (and BV2 must be off)
+    procedure romchk(a : integer; d : std_ulogic_vector(7 downto 0); en_l : std_ulogic) is
+    begin
+      start;
+      AC <= std_ulogic_vector(to_unsigned(a, 16));
+      wait for 200 ns; wait until rising_edge(clk);
+      cpu_rd_l <= '0'; wait for 360 ns; wait until rising_edge(clk);
+      if DB /= d or dba_en_l /= en_l or n_memdis /= en_l then
+        errors := errors + 1;
+        if errors < 10 then
+          report "ROM " & to_hstring(to_unsigned(a, 16)) & ": read " & to_hstring(DB) & ", expected " &
+            to_hstring(d) & ", AVO enable " & std_ulogic'image(dba_en_l) severity error;
+        end if;
+      end if;
+      cpu_rd_l <= '1'; wait until rising_edge(clk);
+      cpu_busy <= false;
+    end procedure;
   begin
     wait for 100 ns;
     if COLS132 = 1 then DOUT <= x"10"; else DOUT <= x"00"; end if;
@@ -169,6 +188,23 @@ begin
     for a in 16#2000# to 16#3FFF# loop rdchk(a, std_ulogic_vector(to_unsigned((a + a / 16 + a / 251) mod 256, 8))); end loop;
     assert errors = 0 report "AVO FAILED: " & integer'image(errors) & " RAM errors" severity failure;
     report "RAM 2000-3FFF ok";
+    -- program ROM (loaded with the main ROM here): the AVO drives the bus at
+    -- 8000-9FFF, nothing is fitted at A000-BFFF, the main ROM is untouched
+    for i in 0 to 2730 loop
+      romchk(16#8000# + 3 * i, std_ulogic_vector(ROM(3 * i)), '0');
+    end loop;
+    for i in 0 to 255 loop
+      romchk(16#A000# + 32 * i, x"FF", '0');
+      romchk(32 * i, std_ulogic_vector(ROM(32 * i)), '1');
+    end loop;
+    -- a write there must not reach the RAM at the same A12-A0
+    wr(16#2C05#, x"5A"); wr(16#3005#, x"0A"); wr(16#2005#, x"C3");
+    for i in 0 to 7 loop
+      wr(16#8005# + 16#400# * i, x"35"); wr(16#A005# + 16#400# * i, x"35");
+    end loop;
+    rdchk(16#2C05#, x"5A"); rdchk(16#3005#, x"0A"); rdchk(16#2005#, x"C3");
+    assert errors = 0 report "AVO FAILED: " & integer'image(errors) & " ROM errors" severity failure;
+    report "ROM 8000-9FFF ok";
     -- the screen: the fill line at 2000 points to line 0
     wr(16#2000#, x"7F");
     wr(16#2001#, std_ulogic_vector(to_unsigned(16#70# + BASE / 256 - 16#20#, 8)));
@@ -196,14 +232,14 @@ begin
     BV2_VID_WR_1L_o => open, BV2_VID_WR_2L_o => open, BV2_DA_WR_L_o => open,
     BV2_WRITE_BAUD_H_o => open, BV2_SEL_8_12K_L_o => sel8_l, BV2_SEL_ATT_RAM_L_o => selatt_l);
 
-  avo_i: AVO generic map (EXT_RAM => EXT = 1) port map (clk_i => clk, clk24_i => clk24, A0_H_i => A0,
+  avo_i: AVO generic map (EXT_RAM => EXT = 1, ROM_FILE => "../roms/vt100.rom.hex") port map (clk_i => clk, clk24_i => clk24, A0_H_i => A0,
     DO_0_i => DOUT, DB_0_o => DBA, DB_EN_L_o => dba_en_l, LBA_i => LBA, BV4_WRITE_LB_L_i => wlb,
     BV4_HOLD_REQ_H_i => hold, BV4_CHAR_CLK_H_i => cclk, BV4_DMA_ENA_L_i => dma_l,
     BV6_MEM_RD_L_i => mem_rd_l, BV6_MEM_WR_L_i => cpu_wr_l, BV1_ADVANCED_VIDEO_L_o => n_avo,
     BV1_MEM_DISABLE_L_o => n_memdis, BV2_SEL_ATT_RAM_L_i => selatt_l, BV2_SEL_8_12K_L_i => sel8_l,
     BV1_ALT_CHAR_SEL_L_o => n_alt, BV1_BLINK_L_o => n_blink, BV1_BOLD_L_o => n_bold,
     BV1_UNDERLINE_L_o => n_ul, AVO_EN_PATCH_ROM_L_o => open, AVO_SW_E19_2_i => '0',
-    AVO_SW_E19_3_i => '0', AVO_SW_E19_8_i => '0', RAM_A_o => ram_a, RAM_D_o => ram_d,
+    AVO_SW_E19_3_i => '1', AVO_SW_E19_8_i => '0', RAM_A_o => ram_a, RAM_D_o => ram_d,
     RAM_SCR_WE_o => ram_scr_we, RAM_ATT_WE_o => ram_att_we, RAM_SCR_i => ram_scr,
     RAM_ATT_i => ram_att, DEBUG => open);
 
