@@ -55,10 +55,10 @@ architecture syn of er1400 is
   type nvram_type is array(0 to 99) of std_ulogic_vector(13 downto 0);
 
   -- Power-up contents: a valid SET-UP saved by the firmware, so it does
-  -- not report an NVR error and fall back to its ROM defaults (9600 baud,
-  -- VT52 mode, local). Words 0-49 hold the RAM bytes 217Bh-21ACh that the
-  -- firmware recalls at power-up (ROM 175Bh), word 50 the checksum: start
-  -- with 01h, then for each byte rotate left (RLC) and XOR the byte.
+  -- not report an NVR error and fall back to its ROM defaults (VT52 mode,
+  -- local). Words 0-49 hold the RAM bytes 217Bh-21ACh that the firmware
+  -- recalls at power-up (ROM 175Bh), word 50 the checksum: start with 01h,
+  -- then for each byte rotate left (RLC) and XOR the byte.
   -- Values are as the firmware sees them; the firmware uses only the low
   -- 8 bits of each 14-bit word.
   type setup_bytes_t is array(0 to 49) of natural range 0 to 255;
@@ -74,10 +74,12 @@ architecture syn of er1400 is
       44 => 16#70#,  -- 21A7  block 2: keyclick, ANSI (VT100) mode,
                      --       auto XON/XOFF (ROM default 50h = VT52 mode)
       45 => 16#20#,  -- 21A8  block 3: new line mode on (ROM default 00h)
-      46 => 16#20#,  -- 21A9  block 4: no parity, 8 bits, 60 Hz
+      46 => 16#20#,  -- 21A9  block 4: 8 bits, no parity, 60 Hz. The stop bits are
+                     --       not in the NVR: the firmware sets 1.5 (2 at 110
+                     --       baud), which a receiver set to 1 stop bit accepts
       47 => 16#00#,  -- 21AA  STP switches
-      48 => 16#80#,  -- 21AB  transmit speed 1200 baud (code 8 in bits 7-4)
-      49 => 16#80#); -- 21AC  receive speed 1200 baud
+      48 => 16#E0#,  -- 21AB  transmit speed 9600 baud (code 14 in bits 7-4)
+      49 => 16#E0#); -- 21AC  receive speed 9600 baud
 
   -- The firmware sends the units digit of word n in the first group of 10
   -- address bits and the tens digit in the second (ROM 192Bh), bit 0 of
@@ -104,8 +106,8 @@ architecture syn of er1400 is
   end function;
 
   -- A signal, not a shared variable: with a shared variable the Vivado
-  -- build came up at 9600 baud, i.e. without the preload (synthesis tools
-  -- handle initial values of signals reliably, of shared variables not).
+  -- build came up with the ROM defaults, i.e. without the preload (synthesis
+  -- tools handle initial values of signals reliably, of shared variables not).
   signal nvram           : nvram_type := nvr_init;
   signal data_buf        : std_ulogic_vector(13 downto 0) := (others => '0');
   signal address_buf     : std_ulogic_vector(19 downto 0) := (others => '0');
