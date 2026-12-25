@@ -115,10 +115,10 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
 
 ## On the board
 
-It runs on the EVB with the iCE40-IO, with a good picture in 80 columns. Not
-confirmed on the board yet: the 132 column fixes for double-width letters
-(DC011 load pulse) and for the left margin (`SHIFT_132` in
-`scan_doubler.vhd`).
+It runs on the EVB with the iCE40-IO, with a good picture in 80 columns. In
+132 columns the double-width letters are whole (DC011 load pulse), but the left
+edge was still cut on vttest's screens with `SHIFT_132` = 40 in
+`scan_doubler.vhd`. It is now 55, not tried on the board yet.
 
 Not checked by the tools:
 

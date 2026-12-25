@@ -51,10 +51,12 @@
 --     output line. With the defaults the 80 column text starts 5.75 us after
 --     the start of the sync and is 24 us wide, which puts it in the middle of
 --     the 640x480 picture (5.7 us to 31.1 us).
---   * 132 column text starts 32 samples (8 VGA pixels) earlier in the native
---     line than 80 column text and is 20 samples narrower, so its left edge was
---     off the screen on some monitors. With cols132_i high the video is
---     played SHIFT_132 samples later, which gives both the same center.
+--   * 132 column text starts 31 samples (8 VGA pixels) earlier in the native
+--     line than 80 column text and is 24 samples narrower, so its left edge was
+--     off the screen on monitors adjusted to the 80 column picture. With
+--     cols132_i high the video is played SHIFT_132 samples later. The default
+--     makes both texts end at the same sample, so the 24 samples (6 VGA
+--     pixels) to spare are all on the left.
 --   * the VT100 unblanks 83 (137) columns, and the DC012 blanks one
 --     character after HORIZ BLANK H, so on a reverse screen the background
 --     reaches up to 60 samples into the line. The video is forced to black
@@ -78,7 +80,7 @@ entity scan_doubler is
     HS_LEN    : natural  := 370; -- output hsync width, in output clocks (3.8 us)
     VS_LINES  : natural  := 2;   -- output vsync width, in output lines
     VS_DELAY  : natural  := 2;   -- output vsync delay, in native lines
-    SHIFT_132 : natural  := 40;  -- 132 columns: video this many samples later
+    SHIFT_132 : natural  := 55;  -- 132 columns: video this many samples later
     -- false: sample the native signals on the falling edge of clk_s_i (the
     -- Nexys build, where the dot clocks come out of the MMCM aligned with
     -- clk_s_i). true: sample on the rising edge (the iCE40 build, where the
