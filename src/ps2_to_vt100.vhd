@@ -43,12 +43,24 @@
 --   Left/Right Shift-> SHIFT          Left/Right Ctrl -> CTRL
 --   Caps Lock       -> CAPS LOCK (locking: each press toggles it, like the
 --                      VT100's latching keycap)
---   F1..F4          -> PF1..PF4       Num Lock, KP /, KP * -> PF1, PF2, PF3
+--   F1..F4          -> PF1..PF4
 --   F5              -> SET-UP         F6           -> BREAK
 --   F7, Scroll Lock -> NO SCROLL      F8, Right Alt -> LINE FEED
 --   arrows          -> arrows
---   keypad 0-9 . -  -> keypad 0-9 . - KP +         -> keypad ,
---   KP Enter        -> keypad ENTER
+--
+-- The keypad goes by position, not by the label on the key:
+--
+--   PC keypad                    VT100 keypad
+--   Num Lock  /   *   -          PF1  PF2  PF3  PF4
+--      7      8   9   +           7    8    9    -
+--      4      5   6   +           4    5    6    ,
+--      1      2   3   Enter       1    2    3    ENTER
+--      0      0   .   Enter       0    0    .    ENTER
+--
+-- The tall KP + covers two VT100 keys: alone it is the comma, with Shift the
+-- minus. The firmware ignores SHIFT for the keypad (its codes in the key table
+-- at 0476H have bit 7 set, which skips the shift table), so the SHIFT that is
+-- also down does no harm.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
@@ -75,6 +87,9 @@ architecture rtl of ps2_to_vt100 is
   constant K_CTRL  : integer := 16#7C#;
   constant K_SHIFT : integer := 16#7D#;
   constant K_CAPS  : integer := 16#7E#;
+  -- the two VT100 keypad keys on KP +
+  constant K_KP_COMMA : integer := 16#61#;
+  constant K_KP_MINUS : integer := 16#73#;
 
   -- Set 2 scan code (e0 = extended) -> VT100 key address, NONE if unmapped.
   function vt100_addr (e0 : std_ulogic; code : std_ulogic_vector(7 downto 0))
@@ -155,6 +170,7 @@ architecture rtl of ps2_to_vt100 is
         -- keypad
         when x"77" => return 16#32#; -- Num Lock -> PF1
         when x"7C" => return 16#31#; -- KP * -> PF3
+        when x"7B" => return 16#41#; -- KP - -> PF4
         when x"70" => return 16#43#; -- KP 0
         when x"69" => return 16#53#; -- KP 1
         when x"72" => return 16#52#; -- KP 2
@@ -166,8 +182,6 @@ architecture rtl of ps2_to_vt100 is
         when x"75" => return 16#50#; -- KP 8
         when x"7D" => return 16#70#; -- KP 9
         when x"71" => return 16#60#; -- KP .
-        when x"7B" => return 16#73#; -- KP -
-        when x"79" => return 16#61#; -- KP + -> KP ,
         when others => return NONE;
       end case;
     else
@@ -276,6 +290,19 @@ begin
               caps_lock <= not caps_lock;
             end if;
             caps_held <= down;
+          elsif ext = '0' and code = x"79" then
+            -- KP +: Shift picks the key on the press only, so typematic
+            -- repeats do not change it, and the release lets go of both.
+            if down = '0' then
+              keys(K_KP_COMMA) <= '0';
+              keys(K_KP_MINUS) <= '0';
+            elsif keys(K_KP_COMMA) = '0' and keys(K_KP_MINUS) = '0' then
+              if lshift = '1' or rshift = '1' then
+                keys(K_KP_MINUS) <= '1';
+              else
+                keys(K_KP_COMMA) <= '1';
+              end if;
+            end if;
           elsif addr /= NONE then
             keys(addr) <= down;
           end if;

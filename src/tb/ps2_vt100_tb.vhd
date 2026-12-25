@@ -126,6 +126,20 @@ begin
       end procedure;
 
       constant END_SCAN : byte_list := (0 => x"7F");
+
+      -- The PC keypad and the VT100 key address each key must give, from the
+      -- key table of the firmware (ROM 0476H). KP +, KP / and KP Enter are
+      -- tested on their own.
+      type key_pair is record
+         code, addr : std_ulogic_vector(7 downto 0);
+      end record;
+      type key_pairs is array (natural range <>) of key_pair;
+      constant KEYPAD : key_pairs := (
+         (x"77", x"32"), (x"7C", x"31"), (x"7B", x"41"),   -- PF1 PF3 PF4
+         (x"6C", x"40"), (x"75", x"50"), (x"7D", x"70"),   -- 7 8 9
+         (x"6B", x"63"), (x"73", x"62"), (x"74", x"72"),   -- 4 5 6
+         (x"69", x"53"), (x"72", x"52"), (x"7A", x"71"),   -- 1 2 3
+         (x"70", x"43"), (x"71", x"60"));                  -- 0 .
    begin
       -- The keyboard UART sends one byte at power-up; drop it.
       wait for 3 ms;
@@ -189,6 +203,31 @@ begin
       ps2_byte(x"75");
       scan((x"50", x"7F"), "KP 8");
       ps2_seq((x"F0", x"75"));
+
+      -- The whole keypad, by position
+      for i in KEYPAD'range loop
+         ps2_byte(KEYPAD(i).code);
+         scan((KEYPAD(i).addr, x"7F"), "keypad code " & to_hstring(KEYPAD(i).code));
+         ps2_seq((x"F0", KEYPAD(i).code));
+      end loop;
+      ps2_seq((x"E0", x"4A"));
+      scan((x"42", x"7F"), "KP / (PF2)");
+      ps2_seq((x"E0", x"F0", x"4A", x"E0", x"5A"));
+      scan((x"51", x"7F"), "KP Enter");
+      ps2_seq((x"E0", x"F0", x"5A"));
+      -- KP + is the comma, also when Shift goes down while it is held
+      ps2_byte(x"79");
+      scan((x"61", x"7F"), "KP + (comma)");
+      ps2_seq((x"12", x"79"));                -- Shift, typematic repeat
+      scan((x"61", x"7D", x"7F"), "KP + still the comma");
+      ps2_seq((x"F0", x"79"));
+      -- Shift with KP + is the minus, also when Shift is let go first
+      ps2_byte(x"79");
+      scan((x"73", x"7D", x"7F"), "Shift + KP + (minus)");
+      ps2_seq((x"F0", x"12", x"79"));         -- Shift up, typematic repeat
+      scan((x"73", x"7F"), "KP + still the minus");
+      ps2_seq((x"F0", x"79"));
+      scan(END_SCAN, "keypad up");
 
       -- Spot checks: Return, Space, Esc, F1 (PF1), F5 (SET-UP)
       ps2_seq((x"5A", x"29", x"76", x"05", x"03"));
