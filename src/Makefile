@@ -412,12 +412,14 @@ i8251a:
 	$(GHDL_CMD) -e $(GHDL_FLAGS) tb_i8251a
 	$(GHDL_CMD) -r $(GHDL_FLAGS) tb_i8251a
 
-# BV3 main serial port: 8251 + COM5016 baud rate generator, TXD looped to RXD.
+# BV3 main serial port: 8251 + COM5016 baud rate generator, TXD looped to RXD,
+# with clk_i at 100 MHz (Nexys) and 24.0625 MHz (iCE40).
 bv3:
 	@mkdir -p $(WAVES_DIR)
 	$(GHDL_CMD) -a $(GHDL_FLAGS) dc0112_pkg.vhd utils_pkg.vhd vt100_pkg.vhd i8251a.vhd BV3.vhd tb/bv3_tb.vhd
 	$(GHDL_CMD) -e $(GHDL_FLAGS) tb_bv3
 	$(GHDL_CMD) -r $(GHDL_FLAGS) tb_bv3 --wave=$(WAVES_DIR)/bv3.ghw
+	$(GHDL_CMD) -r $(GHDL_FLAGS) tb_bv3 -gSYS_CLK_HZ=24062500
 
 vt100:
 	@mkdir -p $(WAVES_DIR)

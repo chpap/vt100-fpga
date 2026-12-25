@@ -27,10 +27,13 @@
 --                       DB07 = CTS L, DB06 = SPDI L, DB05 = RI L, DB04 = CD L.
 --
 -- FPGA notes:
---   * Everything runs on clk_i (100 MHz). PHI2 TTL arrives as BV6_F2_TTL_i,
---     already registered on clk_i, and its rising edges are used as the
---     2.7648 MHz enable that clocks the baud rate generator, exactly as E60
---     is clocked on the board.
+--   * Everything runs on clk_i (SYS_CLK_HZ). On the board E60 is clocked by
+--     PHI2 TTL, 24.8832 MHz / 9 = 2.7648 MHz. The FPGA CPU clocks are not
+--     that exact (24.0625 MHz on the iCE40, where every rate came out 3.3 %
+--     slow), so the 2.7648 MHz enable is made from clk_i with a phase
+--     accumulator instead, and BV6_F2_TTL_i is not used. For SYS_CLK_HZ up to
+--     100 MHz the rates are within 0.03 % of the real VT100's, with one clk_i
+--     period of jitter.
 --   * The 8251 core samples RD/WR as levels on its own clock. On a 100 MHz
 --     clock one I/O write strobe would be seen many times (and would step the
 --     mode -> command sequencer more than once), so writes are turned into a
@@ -50,6 +53,9 @@ use work.vt100_pkg.all;
 
 entity BV3 is
 
+  generic (
+    SYS_CLK_HZ : positive := 100_000_000 -- frequency of clk_i
+  );
   port (
     clk_i     : in  std_ulogic;
     clk24_i   : in  std_ulogic;
@@ -94,8 +100,13 @@ architecture rtl of BV3 is
       (3456, 2304, 1571, 1285, 1152, 864, 576, 288,
         144,   96,   86,   72,   48,  36,  18,   9);
 
-  signal f2_d     : std_ulogic := '0';
-  signal brg_tick : std_ulogic := '0';  -- one clk_i pulse per PHI2 cycle
+  -- 2.7648 MHz enable: brg_acc gains BRG_STEP on each clk_i and its carry
+  -- is the enable. BRG_STEP = 2.7648 MHz * 2**16 / SYS_CLK_HZ, rounded; both
+  -- frequencies are in units of 100 Hz to stay within a 32-bit integer.
+  constant BRG_STEP : natural :=
+      (27_648 * 2**16 + SYS_CLK_HZ / 200) / (SYS_CLK_HZ / 100);
+  signal brg_acc  : unsigned(16 downto 0) := (others => '0');
+  signal brg_tick : std_ulogic;         -- high 2.7648 M times a second
   signal rx_rate  : unsigned(3 downto 0) := (others => '0');
   signal tx_rate  : unsigned(3 downto 0) := (others => '0');
   signal rx_cnt   : natural range 0 to 4095 := 0;
@@ -132,12 +143,13 @@ begin
   -------------------------------------------------------------------------
   -- E60 baud rate generator
   -------------------------------------------------------------------------
+  brg_tick <= brg_acc(16);
+
   brg_proc : process (clk_i)
     variable n : natural range 1 to 4095;
   begin
     if rising_edge(clk_i) then
-      f2_d     <= BV6_F2_TTL_i;
-      brg_tick <= BV6_F2_TTL_i and not f2_d;
+      brg_acc <= ('0' & brg_acc(15 downto 0)) + BRG_STEP;
 
       -- RSTB/TSTB are level strobes on the COM5016; latch the rate when
       -- WRITE BAUD goes away, while DO is still valid.

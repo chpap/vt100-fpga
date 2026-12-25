@@ -162,6 +162,9 @@ package vt100_pkg is
   end component;
 
   component BV3 is
+    generic (
+      SYS_CLK_HZ : positive := 100_000_000
+    );
     port (
       clk_i                  : in  std_ulogic;
       clk24_i                : in  std_ulogic;

@@ -135,6 +135,9 @@ begin
     );
 
   BV3_INST : BV3
+    generic map (
+      SYS_CLK_HZ => SYS_CLK_HZ
+    )
     port map (
       clk_i                  => clk100_i,
       clk24_i                => clk24_07_i,
