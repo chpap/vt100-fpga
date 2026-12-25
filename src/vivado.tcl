@@ -9,6 +9,10 @@
 set top $env(TOP)
 # Define the output directory area. Mostly for debug purposes.
 set outputDir "./build_vivado"
+if {[info exists env(OUTPUT_DIR)]} { set outputDir $env(OUTPUT_DIR) }
+# Firmware: 0 = VT100, 1 = Invaders (generic ROM_SET of top_vt100)
+set rom_set 0
+if {[info exists env(ROM_SET)]} { set rom_set $env(ROM_SET) }
 file mkdir $outputDir
 
 set part $env(PART)
@@ -59,7 +63,7 @@ set_msg_config -id {[Synth 8-3295]} -limit 1000000
 set_msg_config -id {[Synth 8-4480]} -suppress
 
 # Run logic synthesis
-synth_design -top $top -keep_equivalent_registers -resource_sharing on
+synth_design -top $top -generic ROM_SET=$rom_set -keep_equivalent_registers -resource_sharing on
 #synth_design -top $top -keep_equivalent_registers -flatten_hierarchy full -resource_sharing on
 #synth_design -top $top -keep_equivalent_registers -resource_sharing on -directive AreaOptimized_high
 

@@ -12,6 +12,9 @@ This project aims to recreate the VT100 terminal as close to the real hardware a
 
 **Vivado:** `./build_vivado.sh` (bitstream in `src/build_vivado/`).
 
+**With the Invaders game (Nexys A7 only):** `ROMS=invaders ./build_vivado.sh` (bitstream in
+`src/build_vivado_invaders/`), or `ROMS=invaders ./build_openxc7.sh`. See `roms/README.md`.
+
 **iCE40HX8K-EVB:** `./build_ice40.sh` builds `src/build/ice40/vt100.bin` with GHDL, yosys and
 nextpnr-ice40, all in the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build).
 See `src/ice40/README.md` for the tools, connections and programming.

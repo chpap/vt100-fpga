@@ -106,6 +106,9 @@ architecture rtl of vt100 is
 begin
 
   BV2_INST : BV2
+    generic map (
+      ROM_FILE => main_rom_file(ROM_SET)
+    )
     port map (
       clk_i               => clk100_i,
       clk24_i             => clk24_88_i,
@@ -285,7 +288,8 @@ begin
 
   AVO_INST : AVO
     generic map (
-      EXT_RAM => AVO_EXT_RAM
+      EXT_RAM  => AVO_EXT_RAM,
+      ROM_FILE => avo_rom_file(ROM_SET)
     )
     port map (
       clk_i                  => clk100_i,

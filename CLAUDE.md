@@ -23,14 +23,14 @@ Everything is built from `src/`.
 | `BV4.vhd` | Video timing: DC011 and DC012, DMA request, video mixing |
 | `BV5.vhd` | Video data: DMA address counter, line buffer, character ROM, shift register |
 | `BV6.vhd` | CPU, interrupts, data bus mux, keyboard interface (`kb_uart.vhd`, `TR1602.vhd`) |
-| `AVO.vhd` | Advanced Video Option: extra screen RAM, character attributes, program ROM (`avo.rom.hex`, zeros for now) |
+| `AVO.vhd` | Advanced Video Option: extra screen RAM, character attributes, program ROM (`avo.rom.hex`, zeros) |
 | `dc011.vhd` | Timing chip: `dot_counter`, `hor_counter`, `ver_counter`, `htiming`, `vtiming`, `comp_sync_gen` |
 | `dc012.vhd` | Control chip: scan counters, scrolling, HOLD REQUEST, attributes |
 | `scan_doubler.vhd` | 15.7 kHz video to 31.5 kHz VGA |
 | `dc0112_pkg.vhd` | Entities of the DC011/DC012 parts and the flip-flops, and the vertical timing table per mode |
 | `vm80a/` | 8080 core, 8224, 8228 |
 | `tb/` | Testbenches |
-| `../roms/`, `../reference/` | ROM images; other 8251 core and older tops, not in the build |
+| `../roms/`, `../reference/` | ROM images, see `../roms/README.md`; other 8251 core and older tops, not in the build |
 
 BV2 to BV6 are the sheets of the VT100 print set. Signals keep their names from the
 sheets, with the active level at the end: `BV4_HOLD_REQ_H`, `BV2_VID_WR_1L`.
@@ -44,6 +44,8 @@ https://vt100.net/docs/vt100-tm/. Check timing questions there first.
     ./build_ice40.sh      # iCE40HX8K-EVB, src/build/ice40/vt100.bin
     ./build_openxc7.sh    # Nexys A7, open-source tools
 
+- `ROMS=invaders` before either Nexys script puts in the Invaders ROMs (generic
+  `ROM_SET` of `top_vt100`). They do not fit in the iCE40.
 - A new VHDL file goes in `src/sources.mk` and, if the iCE40 needs it, in
   `src/Makefile.ice40`. Vivado takes every `src/*.vhd`, `src/vm80a/*.v` and
   `src/vm80a/*.sv`, so do not leave scratch files there.

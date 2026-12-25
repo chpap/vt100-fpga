@@ -1,6 +1,7 @@
 *.o
 src/build/*
 src/build_vivado
+src/build_vivado_invaders
 src/chipdb/*
 src/waves/*
 *.vcd

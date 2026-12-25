@@ -27,7 +27,17 @@ TOP     ?= top_vt100
 PROJECT ?= vt100
 XDC     ?= constraints/nexys-a7.xdc
 
+# Firmware: ROMS=vt100 (default) or ROMS=invaders (built in build/openxc7_invaders)
+ROMS    ?= vt100
+ifeq ($(ROMS),vt100)
+ROM_SET  = 0
 BUILD   ?= build/openxc7
+else ifeq ($(ROMS),invaders)
+ROM_SET  = 1
+BUILD   ?= build/openxc7_invaders
+else
+$(error ROMS must be vt100 or invaders)
+endif
 CHIPDB  ?= chipdb
 
 GHDL    ?= ghdl
@@ -44,6 +54,9 @@ VHDL_SOURCES    = $(VT100_VHDL_SOURCES) top_vt100.vhd
 VERILOG_SOURCES = $(CPU_VERILOG_SOURCES)
 # Read by bootrom.vhd / fontrom.vhd during elaboration (paths set in BV2/BV5).
 ROM_FILES       = ../roms/vt100.rom.hex ../roms/avo.rom.hex ../roms/character_rom.hex
+ifeq ($(ROMS),invaders)
+ROM_FILES       = ../roms/invaders.rom.hex ../roms/invaders.avo.rom.hex ../roms/character_rom.hex
+endif
 
 # --latches: the design has intentional transparent latches that copy the real
 # VT100 hardware (TR1602.vhd control register, kb_uart.vhd LATCH1).
@@ -104,7 +117,7 @@ $(VERILOG_OUT): $(VHDL_SOURCES) $(ROM_FILES) sources.mk openxc7/ghdl_verilog_fix
 	@mkdir -p $(BUILD)/ghdl
 	$(GHDL) -a $(GHDL_FLAGS) --workdir=$(BUILD)/ghdl $(VHDL_SOURCES)
 	$(GHDL) synth $(GHDL_SYNTH_FLAGS) --workdir=$(BUILD)/ghdl -Wno-nowrite -Wno-binding \
-	    --out=verilog $(TOP) > $@.tmp
+	    -gROM_SET=$(ROM_SET) --out=verilog $(TOP) > $@.tmp
 	@# Drop the $$fatal() calls yosys rejects and split the 64 Kbit ROM
 	@# literals its lexer cannot read.
 	$(PYTHON) openxc7/ghdl_verilog_fixup.py $@.tmp $@
@@ -114,7 +127,7 @@ $(VERILOG_OUT): $(VHDL_SOURCES) $(ROM_FILES) sources.mk openxc7/ghdl_verilog_fix
 # 2. Synthesis (yosys synth_xilinx)
 #----------------------------------------------------------------------------
 YOSYS_READ_VERILOG = read_verilog $(VERILOG_OUT); read_verilog -sv $(VERILOG_SOURCES)
-YOSYS_READ_PLUGIN  = ghdl $(GHDL_SYNTH_FLAGS) $(VHDL_SOURCES) -e $(TOP); read_verilog -sv $(VERILOG_SOURCES)
+YOSYS_READ_PLUGIN  = ghdl $(GHDL_SYNTH_FLAGS) -gROM_SET=$(ROM_SET) $(VHDL_SOURCES) -e $(TOP); read_verilog -sv $(VERILOG_SOURCES)
 
 ifeq ($(GHDL_PLUGIN),1)
 YOSYS_READ = $(YOSYS_READ_PLUGIN)
