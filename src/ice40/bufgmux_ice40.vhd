@@ -49,14 +49,15 @@ architecture fabric of BUFGMUX is
   signal en0 : std_ulogic := '1';   -- I0 drives O (S = '0' at power-up)
   signal en1 : std_ulogic := '0';   -- I1 drives O
 begin
-  en0_proc: process (I0)
+
+  en0_proc : process (I0)
   begin
     if falling_edge(I0) then
       en0 <= (not S) and (not en1);
     end if;
   end process;
 
-  en1_proc: process (I1)
+  en1_proc : process (I1)
   begin
     if falling_edge(I1) then
       en1 <= S and (not en0);

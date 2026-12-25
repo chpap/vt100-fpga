@@ -94,7 +94,11 @@ BITSTREAM = $(BUILD_DIR)/$(PROJECT).bit
 FILENAME_V =$(BUILD_DIR)/$(PROJECT).v
 
 
-.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video bv5_dwdh avo nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
+.PHONY: all vt100 x11 verilate bitstream analyse test_i8xxx \
+	dc011 dc011_timing dc011_vphase dc011_clkswitch dc011_linebuf \
+	dc012 dc012_dma dc012_noterm dc012_scroll bv5_video bv5_dwdh avo \
+	scan_doubler nvr i8228 kb_uart ps2_vt100 tr1602 tr1602_fixes \
+	i8251a i8251_compare bv3 bv3_mister
 all: $(BITSTREAM)
 
 # 1. Σύνθεση (VHDL -> JSON) μέσω GHDL plugin
@@ -370,6 +374,7 @@ nvr:
 
 # 8080 + 8224 + 8228 bus cycles (Icarus Verilog). Self-checking.
 i8228:
+	@mkdir -p $(BUILD_DIR)
 	iverilog -g2012 -o $(BUILD_DIR)/i8228_tb tb/i8228_tb.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv vm80a/i8xxx.v
 	vvp -n $(BUILD_DIR)/i8228_tb
 
@@ -460,7 +465,7 @@ VERILATOR_VERSION=`verilator --version | cut -d' ' -f 2 `
 # 8251 comparison: i8251a.vhd (IMPL=0) and the MiSTer i8251_async core behind
 # the same ports (IMPL=1) through the same checks (tb/i8251_compare_tb.vhd).
 # IMPL=2 runs tb/ref/usart_8251_async_v1.vhd too when that file is present.
-I8251_CMP_SRC = i8251a.vhd reference/i8251_async.vhd reference/i8251a_mister.vhd
+I8251_CMP_SRC = i8251a.vhd ../reference/i8251_async.vhd ../reference/i8251a_mister.vhd
 I8251_CMP_IMPL = 0 1
 ifneq ($(wildcard tb/ref/usart_8251_async_v1.vhd),)
 I8251_CMP_SRC += tb/ref/usart_8251_async_v1.vhd
@@ -478,6 +483,6 @@ i8251_compare:
 # a copy with the instance pointed at i8251A_mister is analysed instead).
 bv3_mister:
 	@mkdir -p $(WAVES_DIR)/bv3_mister
-	sed 's/I8251A_INST: i8251A port map(/I8251A_INST: entity work.i8251A_mister port map(/' BV3.vhd > $(WAVES_DIR)/bv3_mister/BV3.vhd
-	$(GHDL_CMD) -a $(GHDL_FLAGS) dc0112_pkg.vhd utils_pkg.vhd vt100_pkg.vhd reference/i8251_async.vhd reference/i8251a_mister.vhd $(WAVES_DIR)/bv3_mister/BV3.vhd tb/bv3_tb.vhd
+	sed 's/I8251A_INST : i8251A$$/I8251A_INST : entity work.i8251A_mister/' BV3.vhd > $(WAVES_DIR)/bv3_mister/BV3.vhd
+	$(GHDL_CMD) -a $(GHDL_FLAGS) dc0112_pkg.vhd utils_pkg.vhd vt100_pkg.vhd ../reference/i8251_async.vhd ../reference/i8251a_mister.vhd $(WAVES_DIR)/bv3_mister/BV3.vhd tb/bv3_tb.vhd
 	$(GHDL_CMD) --elab-run $(GHDL_FLAGS) tb_bv3

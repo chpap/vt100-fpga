@@ -17,23 +17,22 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.dc0112_pkg.all;
 
-
 architecture rtl of vtiming is
-signal vt: vtiming_t;
-signal vblank: std_ulogic := '0';
-signal vdrive : std_ulogic:= '0';
+  signal vt     : vtiming_t;
+  signal vblank : std_ulogic := '0';
+  signal vdrive : std_ulogic := '0';
 begin
-    -- per-mode constants, see vtiming_t in dc0112_pkg
-    vt <= vtiming_sel(hertz60_i, interlaced_i);
+  -- per-mode constants, see vtiming_t in dc0112_pkg
+  vt <= vtiming_sel(hertz60_i, interlaced_i);
 
-    vblank <= '1' when in_window(vcdiv_i, vt.vblank_first, vt.vblank_last) else '0';
-    vdrive <= '1' when in_window(vcdiv_i, vt.vdrive_first, vt.vdrive_last) else '0';
+  vblank <= '1' when in_window(vcdiv_i, vt.vblank_first, vt.vblank_last) else '0';
+  vdrive <= '1' when in_window(vcdiv_i, vt.vdrive_first, vt.vdrive_last) else '0';
 
-   -- vdrive must not be ORed with vrst: in interlaced modes vrst falls half a
-   -- line before the vdrive window on every other field, which produced a
-   -- 4 us glitch pulse ahead of the real one and lost the interlace offset.
-   vdrive_o <= vdrive and not rst_i;
-   
-   vrst_o <= (not n_vrst_i) and not rst_i;  -- same as before: (not n_vrst) and (vdrive or not n_vrst)
-   n_vblank_o <= (not vblank ); -- or rst_i;
+  -- vdrive must not be ORed with vrst: in interlaced modes vrst falls half a
+  -- line before the vdrive window on every other field, which produced a
+  -- 4 us glitch pulse ahead of the real one and lost the interlace offset.
+  vdrive_o <= vdrive and not rst_i;
+
+  vrst_o <= (not n_vrst_i) and not rst_i;  -- same as before: (not n_vrst) and (vdrive or not n_vrst)
+  n_vblank_o <= (not vblank); -- or rst_i;
 end architecture rtl;

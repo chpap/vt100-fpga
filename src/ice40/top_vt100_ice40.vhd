@@ -52,28 +52,28 @@ entity top_vt100_ice40 is
     SYS_CLK_HZ : positive := 24_062_500
   );
   port (
-    clk100   : in  std_logic;                     -- 100 MHz oscillator
-    but1_n   : in  std_logic;                     -- BUT1, low when pressed: reset
-    but2_n   : in  std_logic;                     -- BUT2, low when pressed: test key
+    clk100   : in  std_logic;                    -- 100 MHz oscillator
+    but1_n   : in  std_logic;                    -- BUT1, low when pressed: reset
+    but2_n   : in  std_logic;                    -- BUT2, low when pressed: test key
     led1     : out std_logic;
     led2     : out std_logic;
-    uart_txd : out std_logic;                     -- VT100 comm port TXD (to the host)
-    uart_rxd : in  std_logic;                     -- VT100 comm port RXD (from the host)
-    vga_r    : out std_logic_vector(2 downto 0);  -- bit 2 = VGA_RED1 (470 ohm), MSB
+    uart_txd : out std_logic;                    -- VT100 comm port TXD (to the host)
+    uart_rxd : in  std_logic;                    -- VT100 comm port RXD (from the host)
+    vga_r    : out std_logic_vector(2 downto 0); -- bit 2 = VGA_RED1 (470 ohm), MSB
     vga_g    : out std_logic_vector(2 downto 0);
     vga_b    : out std_logic_vector(2 downto 0);
     vga_hs   : out std_logic;
     vga_vs   : out std_logic;
     -- inputs: kb_uart only listens
-    ps2_clk  : in    std_logic;
-    ps2_data : in    std_logic;
+    ps2_clk  : in  std_logic;
+    ps2_data : in  std_logic;
     -- external SRAM: the AVO's RAM (avo_sram.vhd). sram_d = SD15-SD8 &
     -- SD3-SD0; SD4-SD7 are not used (bottom PLL).
-    sram_a    : out   std_logic_vector(17 downto 0);
+    sram_a    : out std_logic_vector(17 downto 0);
     sram_d    : inout std_logic_vector(11 downto 0);
-    sram_cs_n : out   std_logic;
-    sram_oe_n : out   std_logic;
-    sram_we_n : out   std_logic
+    sram_cs_n : out std_logic;
+    sram_oe_n : out std_logic;
+    sram_we_n : out std_logic
   );
 end entity;
 
@@ -95,34 +95,34 @@ architecture rtl of top_vt100_ice40 is
   component sram_pads is
     port (
       sd_io : inout std_logic_vector(11 downto 0);
-      dq_i  : in    std_logic_vector(11 downto 0);
-      oe_i  : in    std_logic;
-      dq_o  : out   std_logic_vector(11 downto 0)
+      dq_i  : in  std_logic_vector(11 downto 0);
+      oe_i  : in  std_logic;
+      dq_o  : out std_logic_vector(11 downto 0)
     );
   end component;
 
-  signal avo_a   : std_logic_vector(11 downto 0);
-  signal avo_d   : std_logic_vector(7 downto 0);
-  signal avo_scr : std_logic_vector(7 downto 0);
-  signal avo_att : std_logic_vector(3 downto 0);
-  signal avo_scr_we, avo_att_we : std_logic;
+  signal avo_a                   : std_logic_vector(11 downto 0);
+  signal avo_d                   : std_logic_vector(7 downto 0);
+  signal avo_scr                 : std_logic_vector(7 downto 0);
+  signal avo_att                 : std_logic_vector(3 downto 0);
+  signal avo_scr_we, avo_att_we  : std_logic;
   signal sram_dq_out, sram_dq_in : std_logic_vector(11 downto 0);
-  signal sram_dq_oe : std_logic;
+  signal sram_dq_oe              : std_logic;
 
   signal clk96, clk48, clk24, clk16, clk25 : std_logic;
-  signal locked   : std_logic;
-  signal n_reset  : std_logic;
+  signal locked                            : std_logic;
+  signal n_reset                           : std_logic;
 
-  signal nat_r, nat_g, nat_b : std_logic_vector(3 downto 0);
+  signal nat_r, nat_g, nat_b  : std_logic_vector(3 downto 0);
   signal nat_hsync, nat_vsync : std_logic;
-  signal nat_cols132 : std_logic;
-  signal kbd_leds : std_logic_vector(5 downto 0);
+  signal nat_cols132          : std_logic;
+  signal kbd_leds             : std_logic_vector(5 downto 0);
 
-  signal sd_video : std_ulogic_vector(1 downto 0);
-  signal sd_level : std_logic_vector(2 downto 0);
+  signal sd_video               : std_ulogic_vector(1 downto 0);
+  signal sd_level               : std_logic_vector(2 downto 0);
   signal sd_n_hsync, sd_n_vsync : std_ulogic;
 begin
-  clocks_inst: clocks_ice40
+  clocks_inst : clocks_ice40
     port map (
       clk100_i => clk100,
       clk96_o  => clk96,
@@ -136,41 +136,43 @@ begin
 
   n_reset <= but1_n and locked;
 
-  vt100_inst: vt100
-    generic map (SYS_CLK_HZ => SYS_CLK_HZ, AVO_EXT_RAM => true)
+  vt100_inst : vt100
+    generic map (
+      SYS_CLK_HZ => SYS_CLK_HZ, AVO_EXT_RAM => true
+    )
     port map (
-      clk100_i   => clk25,   -- system clock (clk_i)
-      clk24_88_i => clk25,   -- i8224 clock
-      clk24_07_i => clk24,
-      clk16_05_i => clk16,
-      n_reset_i  => n_reset,
-      txd0_o     => uart_txd,
-      rxd0_i     => uart_rxd,
-      btnc_i     => '0',
-      btnu_i     => not but2_n,
-      videor_o   => nat_r,
-      videog_o   => nat_g,
-      videob_o   => nat_b,
-      hsync_o    => nat_hsync,
-      vsync_o    => nat_vsync,
-      cols132_o  => nat_cols132,
-      dot_clock_o => open,
-      led_o      => open,
-      sw_i       => (others => '0'),
-      kbd_leds_o => kbd_leds,
-      ps2_clk    => ps2_clk,
-      ps2_data   => ps2_data,
+      clk100_i     => clk25, -- system clock (clk_i)
+      clk24_88_i   => clk25, -- i8224 clock
+      clk24_07_i   => clk24,
+      clk16_05_i   => clk16,
+      n_reset_i    => n_reset,
+      txd0_o       => uart_txd,
+      rxd0_i       => uart_rxd,
+      btnc_i       => '0',
+      btnu_i       => not but2_n,
+      videor_o     => nat_r,
+      videog_o     => nat_g,
+      videob_o     => nat_b,
+      hsync_o      => nat_hsync,
+      vsync_o      => nat_vsync,
+      cols132_o    => nat_cols132,
+      dot_clock_o  => open,
+      led_o        => open,
+      sw_i         => (others => '0'),
+      kbd_leds_o   => kbd_leds,
+      ps2_clk      => ps2_clk,
+      ps2_data     => ps2_data,
       avo_a_o      => avo_a,
       avo_d_o      => avo_d,
       avo_scr_we_o => avo_scr_we,
       avo_att_we_o => avo_att_we,
       avo_scr_i    => avo_scr,
       avo_att_i    => avo_att,
-      debug_o    => open
+      debug_o      => open
     );
 
   -- AVO RAM in the external SRAM
-  avo_sram_inst: entity work.avo_sram
+  avo_sram_inst : entity work.avo_sram
     port map (
       clk_i      => clk25,
       a_i        => avo_a,
@@ -188,7 +190,7 @@ begin
       sram_we_n  => sram_we_n
     );
 
-  sram_pads_inst: sram_pads
+  sram_pads_inst : sram_pads
     port map (
       sd_io => sram_d,
       dq_i  => sram_dq_out,
@@ -201,7 +203,7 @@ begin
   -- LEDs and which the model makes high-impedance while not read; yosys would
   -- keep those tri-state buffers on the LED pins. A register in between
   -- makes them plain logic.
-  led_reg: process (clk25)
+  led_reg : process (clk25)
   begin
     if rising_edge(clk25) then
       led1 <= kbd_leds(5);
@@ -215,8 +217,10 @@ begin
   -- the video changes a few ns after a clk48 rising edge, close to the
   -- falling edge the Nexys build samples on. The next rising edge is half a
   -- clk48 period further from it.
-  scan_doubler_inst: entity work.scan_doubler
-    generic map (SAMPLE_RISING => true)
+  scan_doubler_inst : entity work.scan_doubler
+    generic map (
+      SAMPLE_RISING => true
+    )
     port map (
       clk_s_i   => clk48,
       clk_o_i   => clk96,
@@ -238,7 +242,7 @@ begin
     "111" when others;
 
   -- Registered on the playback clock, so the 11 VGA pins change together.
-  vga_out: process (clk96)
+  vga_out : process (clk96)
   begin
     if rising_edge(clk96) then
       vga_r  <= sd_level;
@@ -248,4 +252,5 @@ begin
       vga_vs <= sd_n_vsync;
     end if;
   end process;
+
 end architecture;

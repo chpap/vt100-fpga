@@ -42,7 +42,7 @@ architecture sim of scan_doubler_tb is
   constant HS_START : natural := 25;
   constant HS_LEN   : natural := 370;
   constant VS_LINES : natural := 2;
-  constant SHIFT_132 : natural := 40;
+  constant SHIFT_132 : natural := 55;
   -- the last column write decides (0 = 80, 1 = 132 columns)
   function shift return natural is
   begin
