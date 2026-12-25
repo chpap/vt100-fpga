@@ -36,10 +36,11 @@
 //   CPU_CLOCK_24 (CPU_CLOCK=24, default), VCO 770 MHz, the same as the
 //     video PLL with VIDEO_CLOCK=96: clk25_o = 24.0625 MHz = 96 / 100 of
 //     25 MHz, exactly clk48 / 2 (phase fixed against the video clocks). The
-//     CPU runs at 2.674 MHz, 3.3 % slow, and so do the baud rates (divided
-//     from the CPU clock in BV3): near the limit of what a UART accepts.
-//   CPU_CLOCK=25, VCO 800 MHz: clk25_o = 25 MHz, CPU 2.778 MHz and baud
-//     rates 0.47 % fast.
+//     CPU runs at 2.674 MHz, 3.3 % slow.
+//   CPU_CLOCK=25, VCO 800 MHz: clk25_o = 25 MHz, CPU 2.778 MHz, 0.47 %
+//     fast.
+//   The baud rates are right with both: BV3 makes their 2.7648 MHz from
+//   SYS_CLK_HZ, which Makefile.ice40 sets with CPU_CLOCK.
 //
 // The bottom PLL sends its outputs through the input paths of pins R9 and K9
 // (IO tiles X16/Y0 and X17/Y0), which are SRAM data lines SD5 and SD6: they

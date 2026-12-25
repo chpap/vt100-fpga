@@ -1,18 +1,19 @@
 -- Self-checking test for BV3 (8251 + COM5016 baud rate generator).
 -- The CPU side is driven the way BV6/BV2 drive it: I/O RD/WR strobes several
--- 100 MHz clocks long, WRITE BAUD H decoded from port 02h, PHI2 TTL at
--- 2.7648 MHz. TXD is looped back to RXD.
---   make bv3
+-- clk_i periods long, WRITE BAUD H decoded from port 02h. TXD is looped back
+-- to RXD. The bit times must be right whatever clk_i is: SYS_CLK_HZ sets it.
+--   make bv3    (100 MHz as on the Nexys, 24.0625 MHz as on the iCE40)
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.vt100_pkg.all;
 
-entity tb_bv3 is end;
+entity tb_bv3 is
+  generic(SYS_CLK_HZ : positive := 100_000_000);
+end;
 
 architecture sim of tb_bv3 is
   signal clk    : std_ulogic := '0';
-  signal f2     : std_ulogic := '0';
   signal rst    : std_ulogic := '1';
   signal a      : std_ulogic_vector(15 downto 0) := (others => '0');
   signal do_bus : std_ulogic_vector(7 downto 0) := (others => '0');
@@ -25,17 +26,7 @@ architecture sim of tb_bv3 is
   signal dtr, rts : std_ulogic;
   signal done   : boolean := false;
 begin
-  clk <= not clk after 5 ns when not done;
-  -- 24.8832 MHz / 9 = 2.7648 MHz, period 361.69 ns; registered on clk like
-  -- f2_core in i8xxx.v.
-  f2_gen: process
-  begin
-    while not done loop
-      f2 <= '1'; wait for 120 ns;
-      f2 <= '0'; wait for 241.69 ns;
-    end loop;
-    wait;
-  end process;
+  clk <= not clk after 500 ms / SYS_CLK_HZ when not done;
 
   -- BV2 decode for the two ports BV3 uses.
   write_baud <= '1' when io_wr_n = '0' and a(7 downto 5) = "000" and a(1) = '1' else '0';
@@ -43,12 +34,12 @@ begin
 
   rxd <= txd;
 
-  dut: BV3 port map (
+  dut: BV3 generic map (SYS_CLK_HZ => SYS_CLK_HZ) port map (
     clk_i => clk, clk24_i => '0', A0_H_i => a,
     DB_0_o => db, DB_EN_L_o => db_en_n, DB_0_i => (others => '0'),
     DO_0_i => do_bus, LBA_i => (others => '0'),
     BV6_IO_WR_L_i => io_wr_n, BV6_IO_RD_L_i => io_rd_n,
-    BV6_RESET_H_i => rst, BV6_F2_TTL_i => f2,
+    BV6_RESET_H_i => rst, BV6_F2_TTL_i => '0',
     BV3_XMIT_FLAG_H_o => xmit_flag, BV3_REC_FLAG_H_o => rec_flag,
     BV2_WRITE_BAUD_H_i => write_baud, BV3_OPTION_PRESENT_H_o => open,
     BV2_n_SPDS_i => '1', BV2_MODEM_RD_L_i => modem_rd_n,

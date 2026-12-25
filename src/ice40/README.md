@@ -72,8 +72,8 @@ off (scan doubler on, 8251 receive interrupt and PS/2 keyboard enabled).
   * CPU PLL (`CPU_CLOCK`): the system clock (100 MHz on the Nexys) and the
     i8224 clock (24.8832 MHz on the VT100). Default 24 = 24.0625 MHz, the
     same VCO as the video PLL, exactly half of clk48: the CPU runs at 2.674
-    MHz and the baud rates are 3.3 % slow. `CPU_CLOCK=25` gives 25 MHz
-    (CPU and baud rates 0.47 % fast).
+    MHz, 3.3 % slow. `CPU_CLOCK=25` gives 25 MHz (CPU 0.47 % fast). The baud
+    rates do not depend on it: BV3 makes their clock from `SYS_CLK_HZ`.
   * Video PLL (`VIDEO_CLOCK`): default 96 = 96.25 / 48.125 MHz for the scan
     doubler, DC011 dot clocks clk48 / 2 = 24.06 MHz (132 columns) and
     clk48 / 3 = 16.04 MHz (80 columns), divided in fabric. `VIDEO_CLOCK=100`

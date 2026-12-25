@@ -152,6 +152,7 @@ impure function init_fontrom_hex(romfilename : in string) return fontrom_type;
       BV2_SEL_ATT_RAM_L_o: out std_ulogic);
    end component;
    component BV3 is
+   generic( SYS_CLK_HZ : positive := 100_000_000 );
    port( clk_i : in std_ulogic;
       clk24_i   : in  std_ulogic;
       A0_H_i    : in std_ulogic_vector(15 downto 0);
