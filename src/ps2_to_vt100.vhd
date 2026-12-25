@@ -27,6 +27,10 @@
 --   E1 ...      Pause/Break: the 7 bytes after E1 are dropped
 --   AA          keyboard self-test passed (power-up / hot plug): all keys up
 --   typematic repeats of a held key just set the same bit again
+--   E0 12, E0 59  "fake shifts" a keyboard adds around its extended keys:
+--               ignored. GUESS: a keyboard controller that never sends a plain
+--               59 may put E0 in front of right Shift, as for the other keys
+--               on the right, so E0 59 is right Shift until a plain 59 comes.
 --
 -- VT100 key address = matrix column (bits 6..4) * 16 + row (bits 3..0), the
 -- value the keyboard sends to the terminal. 7BH..7EH are SET-UP, CTRL, SHIFT
@@ -177,7 +181,7 @@ architecture rtl of ps2_to_vt100 is
         when x"74" => return 16#10#; -- Right
         when x"4A" => return 16#42#; -- KP / -> PF2
         when x"5A" => return 16#51#; -- KP Enter -> ENTER
-        when others => return NONE;  -- incl. fake shifts E0 12 / E0 59
+        when others => return NONE;  -- incl. fake shift E0 12
       end case;
     end if;
   end function;
@@ -204,6 +208,7 @@ architecture rtl of ps2_to_vt100 is
   -- keys with two PC keys on one VT100 key: kept apart so releasing one
   -- does not release the other
   signal lshift, rshift, lctrl, rctrl : std_ulogic := '0';
+  signal rshift_plain                 : std_ulogic := '0'; -- right Shift came as plain 59
   signal caps_held                    : std_ulogic := '0'; -- PC Caps Lock physically down
   signal caps_lock                    : std_ulogic := '0'; -- VT100 CAPS LOCK latched
 begin
@@ -247,14 +252,20 @@ begin
           keys <= (others => '0');  -- keyboard (re)connected
           lshift <= '0'; rshift <= '0'; lctrl <= '0'; rctrl <= '0';
           caps_held <= '0';
+          rshift_plain <= '0';
         else
           ext <= '0'; brk <= '0';
           down := not brk;
           addr := vt100_addr(ext, code);
           if ext = '0' and code = x"12" then
             lshift <= down;
-          elsif ext = '0' and code = x"59" then
-            rshift <= down;
+          elsif code = x"59" then
+            if ext = '0' then
+              rshift <= down;
+              rshift_plain <= '1';
+            elsif rshift_plain = '0' then
+              rshift <= down;
+            end if;
           elsif ext = '0' and code = x"14" then
             lctrl <= down;
           elsif ext = '1' and code = x"14" then
