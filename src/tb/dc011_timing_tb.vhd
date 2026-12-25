@@ -137,7 +137,9 @@ begin
     variable w                    : time;
   begin
     if COLS132 = 1 then t_char := 9 * T24; dots := 9; else t_char := 15 * T24; dots := 10; end if;
-    wait for 2 us;                                   -- after the mode writes
+    -- after the mode writes and the scan after them, in which the DC011 aligns
+    -- its double-width dividers (one load comes early, in HORIZ BLANK)
+    wait for 2 us + T_LINE;
     while n_rise <= N_FIELDS + 1 loop
       wait on nhd, vdr, cclk, csync, dot, vsr;
 

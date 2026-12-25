@@ -43,10 +43,12 @@ end fontrom;
 architecture sync of fontrom is
   signal ROM : fontrom_type := init_fontrom_hex(FONTROM_FILE);
 begin
+
   process (clk)
   begin
     if rising_edge(clk) then
       data_o <= ROM(to_integer(unsigned(addr_i)));
     end if;
   end process;
+
 end sync;

@@ -7,7 +7,7 @@ SV=$(readlink -f "$1"); SEEDS=${2:-5}; N=${3:-400000}
 ROOT=$(cd "$(dirname "$0")/.." && pwd); W=$(mktemp -d)
 cd "$W"
 iverilog -g2012 -o sv.vvp "$ROOT/tb/equiv/tb_equiv.sv" "$SV"
-ghdl -a --std=08 "$ROOT/i8251_async.vhd" "$ROOT/tb/equiv/tb_equiv.vhd"
+ghdl -a --std=08 "$ROOT/../reference/i8251_async.vhd" "$ROOT/tb/equiv/tb_equiv.vhd"
 s=1
 while [ $s -le $SEEDS ]; do
   python3 -I "$ROOT/tb/equiv/gen_stim.py" $s $N > stim.txt

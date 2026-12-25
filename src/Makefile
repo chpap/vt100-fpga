@@ -94,7 +94,11 @@ BITSTREAM = $(BUILD_DIR)/$(PROJECT).bit
 FILENAME_V =$(BUILD_DIR)/$(PROJECT).v
 
 
-.PHONY: all dc011_timing dc011_clkswitch dc011_linebuf dc012_dma dc012_scroll bv5_video avo nvr i8228 dc012_noterm scan_doubler kb_uart ps2_vt100 tr1602_fixes
+.PHONY: all vt100 x11 verilate bitstream analyse test_i8xxx \
+	dc011 dc011_timing dc011_vphase dc011_clkswitch dc011_linebuf \
+	dc012 dc012_dma dc012_noterm dc012_scroll bv5_video bv5_dwdh avo \
+	scan_doubler nvr i8228 kb_uart ps2_vt100 tr1602 tr1602_fixes \
+	i8251a i8251_compare bv3 bv3_mister
 all: $(BITSTREAM)
 
 # 1. Σύνθεση (VHDL -> JSON) μέσω GHDL plugin
@@ -212,6 +216,21 @@ dc011_timing:
 	    -gHALF_LINES=$$h -gCOLS132=$$c -gEQ_LEN=$$e -gDW=$$w --ieee-asserts=disable || exit 1; \
 	done
 
+# Self-checking vertical position test (tb/dc011_vphase_tb.vhd): the picture
+# must start at the same scan whenever in a scan the mode was written. Each
+# entry: first write, second write (as above); every mode with two
+# delays, half a scan apart.
+DC011_VPHASE_MODES = 0,2 1,2 0,3 1,3 2,0 2,1
+DC011_VPHASE_DELAYS = 0 30000
+dc011_vphase:
+	$(GHDL_CMD) -a $(GHDL_FLAGS) $(SIM_MODELS) $(DC0112_SOURCES) tb/dc011_vphase_tb.vhd
+	$(GHDL_CMD) -e $(GHDL_FLAGS) dc011_vphase_tb
+	@for m in $(DC011_VPHASE_MODES); do for d in $(DC011_VPHASE_DELAYS); do \
+	  a=$$(echo $$m | cut -d, -f1); b=$$(echo $$m | cut -d, -f2); \
+	  $(GHDL_CMD) -r $(GHDL_FLAGS) dc011_vphase_tb -gMODE_A=$$a -gMODE_B=$$b -gDELAY=$$d \
+	    --ieee-asserts=disable || exit 1; \
+	done; done
+
 # DC011 dot clock switching test (tb/dc011_clkswitch_tb.vhd): no runt pulses
 # on the dot clock while switching between 80 and 132 columns.
 dc011_clkswitch:
@@ -293,6 +312,20 @@ bv5_video:
 	    --ieee-asserts=disable || exit 1; \
 	done
 
+# Self-checking double-width/height test (tb/bv5_dwdh_tb.vhd): as bv5_video,
+# with every transition between normal, double-width and double-height lines.
+# Each entry: 132-column flag, lines that end early, delay of the mode writes
+# in ns: two delays one CHAR CLK apart for each column mode.
+BV5_DWDH_MODES = 0,0,0 0,0,623 0,1,623 1,0,0 1,0,374 1,1,374
+bv5_dwdh:
+	$(GHDL_CMD) -a $(GHDL_FLAGS) $(SIM_MODELS) $(DC0112_SOURCES) $(BV5_VIDEO_SOURCES) tb/bv5_dwdh_tb.vhd
+	$(GHDL_CMD) -e $(GHDL_FLAGS) bv5_dwdh_tb
+	@for m in $(BV5_DWDH_MODES); do \
+	  c=$$(echo $$m | cut -d, -f1); s=$$(echo $$m | cut -d, -f2); d=$$(echo $$m | cut -d, -f3); \
+	  $(GHDL_CMD) -r $(GHDL_FLAGS) bv5_dwdh_tb -gCOLS132=$$c -gSHORT=$$s -gDELAY=$$d \
+	    --ieee-asserts=disable || exit 1; \
+	done
+
 # Self-checking AVO test (tb/avo_tb.vhd): BV2 + AVO + BV4 + BV5; RAM test and
 # a 24-line screen with attributes on every character. Each entry: 132-column
 # flag, external SRAM flag (0: block RAM, 1: ice40/avo_sram.vhd). About a
@@ -341,6 +374,7 @@ nvr:
 
 # 8080 + 8224 + 8228 bus cycles (Icarus Verilog). Self-checking.
 i8228:
+	@mkdir -p $(BUILD_DIR)
 	iverilog -g2012 -o $(BUILD_DIR)/i8228_tb tb/i8228_tb.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv vm80a/i8xxx.v
 	vvp -n $(BUILD_DIR)/i8228_tb
 
@@ -429,7 +463,7 @@ VERILATOR_VERSION=`verilator --version | cut -d' ' -f 2 `
 # 8251 comparison: i8251a.vhd (IMPL=0) and the MiSTer i8251_async core behind
 # the same ports (IMPL=1) through the same checks (tb/i8251_compare_tb.vhd).
 # IMPL=2 runs tb/ref/usart_8251_async_v1.vhd too when that file is present.
-I8251_CMP_SRC = i8251a.vhd reference/i8251_async.vhd reference/i8251a_mister.vhd
+I8251_CMP_SRC = i8251a.vhd ../reference/i8251_async.vhd ../reference/i8251a_mister.vhd
 I8251_CMP_IMPL = 0 1
 ifneq ($(wildcard tb/ref/usart_8251_async_v1.vhd),)
 I8251_CMP_SRC += tb/ref/usart_8251_async_v1.vhd
@@ -447,6 +481,6 @@ i8251_compare:
 # a copy with the instance pointed at i8251A_mister is analysed instead).
 bv3_mister:
 	@mkdir -p $(WAVES_DIR)/bv3_mister
-	sed 's/I8251A_INST: i8251A port map(/I8251A_INST: entity work.i8251A_mister port map(/' BV3.vhd > $(WAVES_DIR)/bv3_mister/BV3.vhd
-	$(GHDL_CMD) -a $(GHDL_FLAGS) dc0112_pkg.vhd utils_pkg.vhd vt100_pkg.vhd reference/i8251_async.vhd reference/i8251a_mister.vhd $(WAVES_DIR)/bv3_mister/BV3.vhd tb/bv3_tb.vhd
+	sed 's/I8251A_INST : i8251A$$/I8251A_INST : entity work.i8251A_mister/' BV3.vhd > $(WAVES_DIR)/bv3_mister/BV3.vhd
+	$(GHDL_CMD) -a $(GHDL_FLAGS) dc0112_pkg.vhd utils_pkg.vhd vt100_pkg.vhd ../reference/i8251_async.vhd ../reference/i8251a_mister.vhd $(WAVES_DIR)/bv3_mister/BV3.vhd tb/bv3_tb.vhd
 	$(GHDL_CMD) --elab-run $(GHDL_FLAGS) tb_bv3

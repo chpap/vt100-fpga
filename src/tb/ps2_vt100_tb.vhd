@@ -151,6 +151,27 @@ begin
       ps2_seq((x"F0", x"1C", x"F0", x"12"));
       scan(END_SCAN, "Shift+A up");
 
+      -- Right Shift: the same VT100 key
+      ps2_byte(x"59");
+      scan((x"7D", x"7F"), "right Shift down");
+      ps2_seq((x"59", x"1C"));                -- typematic repeat, then A
+      scan((x"4A", x"7D", x"7F"), "right Shift+A");
+      ps2_seq((x"F0", x"1C", x"F0", x"59"));
+      scan(END_SCAN, "right Shift+A up");
+      -- Both Shift keys: releasing one keeps SHIFT down
+      ps2_seq((x"12", x"59", x"F0", x"12"));
+      scan((x"7D", x"7F"), "right Shift still down");
+      -- right Shift + Up: the keyboard adds the fake shifts E0 F0 59 / E0 59
+      ps2_seq((x"E0", x"F0", x"59", x"E0", x"75"));
+      scan((x"30", x"7D", x"7F"), "right Shift+Up");
+      ps2_seq((x"F0", x"59", x"E0", x"F0", x"75", x"E0", x"59"));
+      scan(END_SCAN, "fake shift ignored");
+      -- a keyboard that sends right Shift as E0 59 only
+      ps2_seq((x"AA", x"E0", x"59", x"1C"));
+      scan((x"4A", x"7D", x"7F"), "right Shift as E0 59");
+      ps2_seq((x"F0", x"1C", x"E0", x"F0", x"59"));
+      scan(END_SCAN, "right Shift as E0 59 up");
+
       -- Both Ctrl keys: releasing one keeps CTRL down
       ps2_seq((x"14", x"E0", x"14"));
       scan((x"7C", x"7F"), "both Ctrl down");

@@ -44,7 +44,7 @@ use ieee.std_logic_1164.all;
 
 entity avo_sram is
   port (
-    clk_i    : in  std_ulogic;
+    clk_i : in  std_ulogic;
     -- AVO side
     a_i      : in  std_ulogic_vector(11 downto 0);
     d_i      : in  std_ulogic_vector(7 downto 0);
@@ -53,13 +53,13 @@ entity avo_sram is
     scr_o    : out std_ulogic_vector(7 downto 0);
     att_o    : out std_ulogic_vector(3 downto 0);
     -- SRAM pins; sram_dq = SD15-SD8 & SD3-SD0
-    sram_a_o    : out std_ulogic_vector(17 downto 0);
-    sram_dq_o   : out std_ulogic_vector(11 downto 0);
-    sram_dq_i   : in  std_ulogic_vector(11 downto 0);
-    sram_dq_oe  : out std_ulogic;    -- high: the FPGA drives SD
-    sram_cs_n   : out std_ulogic;
-    sram_oe_n   : out std_ulogic;
-    sram_we_n   : out std_ulogic
+    sram_a_o   : out std_ulogic_vector(17 downto 0);
+    sram_dq_o  : out std_ulogic_vector(11 downto 0);
+    sram_dq_i  : in  std_ulogic_vector(11 downto 0);
+    sram_dq_oe : out std_ulogic;    -- high: the FPGA drives SD
+    sram_cs_n  : out std_ulogic;
+    sram_oe_n  : out std_ulogic;
+    sram_we_n  : out std_ulogic
   );
 end entity;
 
@@ -76,6 +76,7 @@ architecture rtl of avo_sram is
   signal scr_q   : std_ulogic_vector(7 downto 0) := (others => '1');
   signal att_q   : std_ulogic_vector(3 downto 0) := (others => '1');
 begin
+
   process (clk_i)
     variable we : std_ulogic;
   begin

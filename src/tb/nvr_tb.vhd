@@ -187,9 +187,10 @@ begin
       end if;
     end loop;
     if bytes(42) /= 16#00# or bytes(44) /= 16#70# or bytes(45) /= 16#20# or
-       bytes(48) /= 16#80# or bytes(49) /= 16#80# then
+       bytes(46) /= 16#20# or bytes(48) /= 16#E0# or bytes(49) /= 16#E0# then
       report "NVR SET-UP bytes wrong: 21A5=" & integer'image(bytes(42)) &
              " 21A7=" & integer'image(bytes(44)) & " 21A8=" & integer'image(bytes(45)) &
+             " 21A9=" & integer'image(bytes(46)) &
              " 21AB=" & integer'image(bytes(48)) & " 21AC=" & integer'image(bytes(49))
              severity error;
       errors := errors + 1;

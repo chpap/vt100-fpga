@@ -18,22 +18,22 @@ use IEEE.numeric_std.all;
 use ieee.std_logic_unsigned.all;
 
 entity decod_component is
-    port(
-        clk        : in  std_logic; -- Clock signal
-        A, B, C, D : in  std_logic_vector(3 downto 0); -- Input digits (4-bit each)
-        E, F, G, H : in  std_logic_vector(3 downto 0); -- Input digits (4-bit each)
-        sel_display: out std_logic_vector(7 downto 0); -- Output to select the display
-        segment    : out std_logic_vector(7 downto 0)  -- Output to drive the 7-segment display
-    );
+  port (
+    clk         : in  std_logic;                    -- Clock signal
+    A, B, C, D  : in  std_logic_vector(3 downto 0); -- Input digits (4-bit each)
+    E, F, G, H  : in  std_logic_vector(3 downto 0); -- Input digits (4-bit each)
+    sel_display : out std_logic_vector(7 downto 0); -- Output to select the display
+    segment     : out std_logic_vector(7 downto 0)  -- Output to drive the 7-segment display
+  );
 end decod_component;
 
 architecture hardware of decod_component is
 
-type digit_array is array (0 to 7) of std_logic_vector(3 downto 0); -- Array type to hold 4 digits
-signal digits  : digit_array; -- Signal to hold the input digits
+  type digit_array is array(0 to 7) of std_logic_vector(3 downto 0); -- Array type to hold 4 digits
+  signal digits : digit_array; -- Signal to hold the input digits
 
-type segmenton_array is array (0 to 15) of std_logic_vector(7 downto 0); -- Array type to hold the 7-segment encoding for 0-F
-constant segmenton : segmenton_array := (
+  type segmenton_array is array(0 to 15) of std_logic_vector(7 downto 0); -- Array type to hold the 7-segment encoding for 0-F
+  constant segmenton : segmenton_array := (
     "00000011", -- 0
     "10011111", -- 1
     "00100101", -- 2
@@ -52,49 +52,50 @@ constant segmenton : segmenton_array := (
     "01110001"  -- F
 ); -- Constant array with 7-segment encoding
 
-signal psc     : integer range 0 to 50001 := 0; -- Prescaler for clock division
---signal sel_dig : integer range 0 to 7 := 0; -- Signal to select the current digit
-signal sel_dig : std_logic_vector(2 downto 0) := (others => '0'); -- Signal to select the current digit
+  signal psc : integer range 0 to 50001 := 0; -- Prescaler for clock division
+  -- signal sel_dig : integer range 0 to 7 := 0; -- Signal to select the current digit
+  signal sel_dig : std_logic_vector(2 downto 0) := (others => '0'); -- Signal to select the current digit
 
 begin
-    -- Assign input digits to the array
-    digits(0) <= A;
-    digits(1) <= B;
-    digits(2) <= C;
-    digits(3) <= D;
-    digits(4) <= E;
-    digits(5) <= F;
-    digits(6) <= G;
-    digits(7) <= H;
+  -- Assign input digits to the array
+  digits(0) <= A;
+  digits(1) <= B;
+  digits(2) <= C;
+  digits(3) <= D;
+  digits(4) <= E;
+  digits(5) <= F;
+  digits(6) <= G;
+  digits(7) <= H;
 
-    -- Clock process to update the prescaler and digit selector
-    process(clk)
-    begin
-        if rising_edge(clk) then
-            psc <= psc + 1;
-            if psc = 25000 then
-		psc <= 0;
-                sel_dig <= sel_dig + 1; -- Increment digit selector
-            end if;
-        end if;
-    end process;
+  -- Clock process to update the prescaler and digit selector
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      psc <= psc + 1;
+      if psc = 25000 then
+        psc <= 0;
+        sel_dig <= sel_dig + 1; -- Increment digit selector
+      end if;
+    end if;
+  end process;
 
-    -- Process to update the selected display and segment values
-    process(sel_dig, digits)
-    begin
-        case sel_dig is
-            when "000" => sel_display <= "01111111"; -- Enable first display
-            when "001" => sel_display <= "10111111"; -- Enable second display
-            when "010" => sel_display <= "11011111"; -- Enable third display
-            when "011" => sel_display <= "11101111"; -- Enable fourth display
-            when "100" => sel_display <= "11110111"; -- Enable fifth display
-            when "101" => sel_display <= "11111011"; -- Enable sixth display
-            when "110" => sel_display <= "11111101"; -- Enable seventh display
-            when "111" => sel_display <= "11111110"; -- Enable eighth display
-            when others => sel_display <= "11111111"; -- Default case (disable all)
-        end case;
+  -- Process to update the selected display and segment values
+  process (sel_dig, digits)
+  begin
+    case sel_dig is
+      when "000" => sel_display <= "01111111"; -- Enable first display
+      when "001" => sel_display <= "10111111"; -- Enable second display
+      when "010" => sel_display <= "11011111"; -- Enable third display
+      when "011" => sel_display <= "11101111"; -- Enable fourth display
+      when "100" => sel_display <= "11110111"; -- Enable fifth display
+      when "101" => sel_display <= "11111011"; -- Enable sixth display
+      when "110" => sel_display <= "11111101"; -- Enable seventh display
+      when "111" => sel_display <= "11111110"; -- Enable eighth display
+      when others => sel_display <= "11111111"; -- Default case (disable all)
+    end case;
 
-        -- Set the segment output based on the current digit
-        segment <= segmenton(to_integer(unsigned(digits(to_integer(unsigned(sel_dig))))));
-    end process;
+    -- Set the segment output based on the current digit
+    segment <= segmenton(to_integer(unsigned(digits(to_integer(unsigned(sel_dig))))));
+  end process;
+
 end hardware;
