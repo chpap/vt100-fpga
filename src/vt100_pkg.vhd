@@ -29,6 +29,13 @@ package vt100_pkg is
   of std_logic_vector(7 downto 0);
   impure function init_fontrom_hex (romfilename : in string) return fontrom_type;
 
+  -- ROM sets, for the generic ROM_SET of the top level. A number, because
+  -- Vivado cannot override a string generic (UG901).
+  constant ROM_SET_VT100    : natural := 0; -- the original firmware
+  constant ROM_SET_INVADERS : natural := 1; -- VT100 Invaders, see ../roms/README.md
+  function main_rom_file (rom_set : natural) return string;
+  function avo_rom_file (rom_set : natural) return string;
+
   component decod_component is
     port (
       clk         : in  std_logic;                    -- Clock signal
@@ -132,6 +139,9 @@ package vt100_pkg is
   end component;
 
   component BV2 is
+    generic (
+      ROM_FILE : string := "../roms/vt100.rom.hex"
+    );
     port (
       clk_i               : in  std_ulogic;
       clk24_i             : in  std_ulogic;
@@ -400,6 +410,22 @@ package body vt100_pkg is
     end loop;
 
     return rom_content;
+  end function;
+  ------------------------------------------------------------------------
+  function main_rom_file (rom_set : natural) return string is
+  begin
+    if rom_set = ROM_SET_INVADERS then
+      return "../roms/invaders.rom.hex";
+    end if;
+    return "../roms/vt100.rom.hex";
+  end function;
+
+  function avo_rom_file (rom_set : natural) return string is
+  begin
+    if rom_set = ROM_SET_INVADERS then
+      return "../roms/invaders.avo.rom.hex";
+    end if;
+    return "../roms/avo.rom.hex";
   end function;
 
 end package body vt100_pkg;

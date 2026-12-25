@@ -344,7 +344,8 @@ package dc0112_pkg is
   component vt100 is
     generic (
       SYS_CLK_HZ  : positive := 100_000_000; -- frequency of clk100_i
-      AVO_EXT_RAM : boolean := false
+      AVO_EXT_RAM : boolean := false;
+      ROM_SET     : natural := 0
     );
     port (
       clk24_88_i   : in  std_logic;
@@ -568,7 +569,9 @@ entity vt100 is
     SYS_CLK_HZ : positive := 100_000_000;
     -- false: the AVO's screen and attribute RAM are block RAM.
     -- true: they are outside, on the avo_* ports.
-    AVO_EXT_RAM : boolean := false
+    AVO_EXT_RAM : boolean := false;
+    -- firmware: 0 = VT100, 1 = Invaders (ROM_SET_* in vt100_pkg.vhd)
+    ROM_SET : natural := 0
   );
   port (
     clk100_i    : in  std_logic;

@@ -21,6 +21,10 @@ use work.dc0112_pkg.all;
 use work.vt100_pkg.all;
 
 entity top_vt100 is
+  generic (
+    -- firmware: 0 = VT100, 1 = Invaders (set by the build scripts, ROMS=invaders)
+    ROM_SET : natural := 0
+  );
   port (
     clk100    : in  std_logic;
     hsync     : out std_logic;
@@ -126,6 +130,9 @@ begin
     );
 
   vt100_inst : vt100
+    generic map (
+      ROM_SET => ROM_SET
+    )
     port map (
       clk100_i    => clk100,
       clk24_88_i  => clk_24_88,

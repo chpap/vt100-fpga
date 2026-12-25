@@ -19,7 +19,9 @@ use ieee.std_logic_unsigned.all;
 use work.dc0112_pkg.all;
 
 entity BV2 is
-
+  generic (
+    ROM_FILE : string := "../roms/vt100.rom.hex"
+  );
   port (
     clk_i               : in  std_ulogic;
     clk24_i             : in  std_ulogic;
@@ -193,9 +195,7 @@ begin
   end generate;
   ROM_INST : bootrom
     generic map (
-      -- BOOTROM_FILE => "roms/vt100.rom.nomemtest.hex"
-      -- BOOTROM_FILE => "roms/vt100.rom.noromtest.hex"
-      BOOTROM_FILE => "../roms/vt100.rom.hex"
+      BOOTROM_FILE => ROM_FILE
     )
     port map (
       addr_i                    => std_logic_vector(A0_H_i(12 downto 0)),

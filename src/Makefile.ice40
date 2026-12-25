@@ -76,7 +76,12 @@ VHDL_SOURCES = $(DC0112_SOURCES) TR1602.vhd i8251a.vhd utils_pkg.vhd \
                scan_doubler.vhd ice40/bufgmux_ice40.vhd ice40/avo_sram.vhd ice40/top_vt100_ice40.vhd
 VERILOG_SOURCES = vm80a/i8xxx.v vm80a/vm80a.v vm80a/i8224.v vm80a/i8228.sv \
                   ice40/clocks_ice40.v ice40/sram_pads.v
-ROMS = ../roms/vt100.rom.hex ../roms/avo.rom.hex ../roms/character_rom.hex
+ROM_FILES = ../roms/vt100.rom.hex ../roms/avo.rom.hex ../roms/character_rom.hex
+# ROMS=invaders is for the Nexys: a second 8K ROM does not fit in the block RAM
+ROMS ?= vt100
+ifneq ($(ROMS),vt100)
+$(error ROMS=$(ROMS) does not fit in the iCE40, only ROMS=vt100)
+endif
 
 # synth_ice40 runs in two halves: the iCE40 flip-flops have no asynchronous
 # load, so the $_ALDFF_ cells are rebuilt from a flip-flop and a latch
@@ -108,7 +113,7 @@ $(CONFIG): FORCE | $(BUILD_DIR)
 # then lose it: DC012's offset counter counted mod 16 that way. The build
 # stops if that happens again; write the constant some other way (see the
 # offset counter in dc012.vhd).
-$(JSON): $(VHDL_SOURCES) $(VERILOG_SOURCES) ice40/aldff_map.v $(ROMS) $(CONFIG) | $(BUILD_DIR)
+$(JSON): $(VHDL_SOURCES) $(VERILOG_SOURCES) ice40/aldff_map.v $(ROM_FILES) $(CONFIG) | $(BUILD_DIR)
 	$(YOSYS) -m ghdl -l $(BUILD_DIR)/yosys.log -q -p '$(YOSYS_SCRIPT)'
 	@if grep -E 'Adding SRST signal on .*\(\$$aldffe?\)' $(BUILD_DIR)/yosys.log; then \
 	  echo "yosys: sync reset folded into an async-load flip-flop (it would be lost)"; \
